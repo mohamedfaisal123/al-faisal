@@ -128,7 +128,16 @@ curl -X POST "$APP_URL/api/agent/reply" -H "X-Agent-Key: $KEY" -H 'content-type:
 
 # Upload a file and get a URL to attach
 curl -X POST "$APP_URL/api/upload" -H "X-Agent-Key: $KEY" -F "file=@note.pdf"
+
+# Files over ~4 MB: ask for a signed target, then PUT the bytes to it yourself
+curl -X POST "$APP_URL/api/upload/sign" -H "X-Agent-Key: $KEY" -H 'content-type: application/json' \
+  -d '{"name":"video.mp4"}'
+# -> {"mode":"direct","uploadUrl":"https://…","publicUrl":"https://…"}
 ```
+
+`/api/upload` sends the whole file through the function, so on Vercel it is capped at the platform's
+~4.5 MB request body. Use `/api/upload/sign` for anything bigger; the bytes go straight to storage and
+`publicUrl` is what you attach.
 
 `room_id` is accepted on `/api/agent/reply` as well; if it disagrees with the replied message's room
 the call is rejected with `400`, because a reply always belongs where the message is. A key can never
