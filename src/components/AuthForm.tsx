@@ -1,13 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 
-export default function LoginForm() {
+export default function AuthForm() {
   const router = useRouter();
-  const params = useSearchParams();
-  const next = params.get("next");
-
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
   const [error, setError] = useState("");
@@ -18,7 +15,7 @@ export default function LoginForm() {
     setError("");
     setBusy(true);
     try {
-      const res = await fetch("/api/auth/login", {
+      const res = await fetch("/api/auth/signup", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ email, name }),
@@ -29,8 +26,7 @@ export default function LoginForm() {
         setBusy(false);
         return;
       }
-      const target = next && next.startsWith("/") ? next : "/";
-      router.replace(target);
+      router.replace("/space");
       router.refresh();
     } catch {
       setError("تعذّر الاتصال بالخادم");
@@ -44,9 +40,10 @@ export default function LoginForm() {
         <div className="auth-head">
           <span className="brand">AL-FAISAL</span>
           <hr className="rule-gold" />
-          <h1 className="brand-lg">غرفة المراسلات</h1>
+          <h1 className="brand-lg">مساحة المراسلات</h1>
           <p className="auth-note">
-            مراسلات المكتب في مكان واحد. اكتب بريدك للدخول — لا كلمة مرور، ولا خطوة تحقق.
+            لكل مستخدم مساحة خاصة: رومه ورسائله ومرفقاته، ومحدش بيشوفها غيره. اكتب بريدك واسمك للدخول —
+            لا كلمة مرور ولا خطوة تحقق.
           </p>
         </div>
 
@@ -71,7 +68,7 @@ export default function LoginForm() {
 
           <div>
             <label className="label" htmlFor="name">
-              الاسم الذي يظهر للأعضاء (اختياري)
+              الاسم الذي يظهر في مساحتك
             </label>
             <input
               id="name"
@@ -92,8 +89,8 @@ export default function LoginForm() {
         </form>
 
         <div className="auth-foot">
-          <span>لا نرسل رسالة تحقق ولا نحتفظ بكلمة مرور: الدخول بالبريد وحده.</span>
-          <span>كل غرفة لها رابط طويل عشوائي، ولا تُذكر في أي دليل عام.</span>
+          <span>لو عندك حساب بنفس البريد، الدخول يرجعك لمساحتك كما هي.</span>
+          <span>كل مستخدم يوصّل وكيله بمفتاح خاص به من صفحة الإعدادات.</span>
         </div>
       </div>
     </div>

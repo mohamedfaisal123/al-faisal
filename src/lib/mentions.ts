@@ -1,55 +1,20 @@
-export type MentionMember = { email: string; name: string };
-
-const RESERVED = ["instinct", "muse"] as const;
+export const AGENT_MENTIONS = ["muse", "instinct", "agent"] as const;
 const WORD_END = "(?![\\p{L}\\p{N}_])";
 
-export function handleOf(email: string): string {
-  return (email.split("@")[0] || "").toLowerCase().replace(/[^a-z0-9_.-]/g, "");
+/** True when the text calls the account's agent. */
+export function mentionsAgent(body: string): boolean {
+  if (!body) return false;
+  return AGENT_MENTIONS.some((name) => new RegExp(`@${name}${WORD_END}`, "iu").test(body));
 }
 
-function escapeRegex(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
-/** Returns the mention tokens found in a message: "muse", "instinct", or a member email. */
-export function extractMentions(body: string, members: MentionMember[]): string[] {
-  const found = new Set<string>();
-  if (!body) return [];
-  const lower = body.toLowerCase();
-  for (const reserved of RESERVED) {
-    if (new RegExp(`@${reserved}${WORD_END}`, "iu").test(lower)) found.add(reserved);
-  }
-  for (const member of members) {
-    const handle = handleOf(member.email);
-    if (handle && new RegExp(`@${escapeRegex(handle)}${WORD_END}`, "iu").test(body)) {
-      found.add(member.email.toLowerCase());
-    }
-    const name = member.name.trim();
-    if (name && lower.includes("@" + name.toLowerCase())) {
-      found.add(member.email.toLowerCase());
-    }
-  }
-  return Array.from(found);
+export function extractMentions(body: string): string[] {
+  return mentionsAgent(body) ? ["agent"] : [];
 }
 
 /** Splits text into plain and mention segments so the UI can style mentions. */
-export function highlightParts(
-  body: string,
-  members: MentionMember[]
-): { text: string; mention: boolean }[] {
+export function highlightParts(body: string): { text: string; mention: boolean }[] {
   if (!body) return [];
-  const tokens = new Set<string>(RESERVED as unknown as string[]);
-  for (const member of members) {
-    const handle = handleOf(member.email);
-    if (handle) tokens.add(handle);
-    if (member.name.trim()) tokens.add(member.name.trim());
-  }
-  const alternation = Array.from(tokens)
-    .filter(Boolean)
-    .sort((a, b) => b.length - a.length)
-    .map(escapeRegex)
-    .join("|");
-  if (!alternation) return [{ text: body, mention: false }];
+  const alternation = AGENT_MENTIONS.join("|");
   const re = new RegExp(`(@(?:${alternation})${WORD_END})`, "giu");
   const parts: { text: string; mention: boolean }[] = [];
   let last = 0;

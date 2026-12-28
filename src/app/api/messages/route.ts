@@ -1,31 +1,40 @@
-import { getSession } from "@/lib/auth";
-import { accessRoom, createMessage, loadMessages } from "@/lib/rooms";
+import { currentUser } from "@/lib/auth";
+import { canRead, createMessage, getRoom, loadMessages, privateRoom, publicRoom } from "@/lib/space";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+async function resolveRoom(roomId: string | null, userId: string, isOwner: boolean) {
+  if (roomId) return getRoom(roomId);
+  return null;
+}
+
 export async function GET(req: Request) {
+  const user = await currentUser();
+  if (!user) return Response.json({ error: "unauth" }, { status: 401 });
+
   const url = new URL(req.url);
-  const slug = url.searchParams.get("slug") || "";
+  const roomId = url.searchParams.get("room");
   const afterRaw = url.searchParams.get("after");
   const beforeRaw = url.searchParams.get("before");
-  const limitRaw = url.searchParams.get("limit");
+  const limit = Number(url.searchParams.get("limit") || 30);
 
-  const session = await getSession();
-  const access = await accessRoom(slug, session);
-  if (!access.ok) {
-    return Response.json({ error: access.reason }, { status: access.status });
+  const room = roomId ? await getRoom(roomId) : await publicRoom();
+  if (!room) return Response.json({ error: "notfound" }, { status: 404 });
+  if (!canRead(room, user)) {
+    // Someone else's private room does not exist for this user.
+    return Response.json({ error: "notfound" }, { status: 404 });
   }
 
-  const limit = limitRaw ? Number(limitRaw) : 30;
   const messages = await loadMessages({
-    roomId: access.room.id,
-    after: afterRaw !== null && afterRaw !== "" ? Number(afterRaw) : undefined,
-    before: beforeRaw !== null && beforeRaw !== "" ? Number(beforeRaw) : undefined,
+    roomId: room.id,
+    after: afterRaw ? Number(afterRaw) : undefined,
+    before: beforeRaw ? Number(beforeRaw) : undefined,
     limit,
   });
 
   return Response.json({
+    room: { id: room.id, kind: room.kind, title: room.title },
     messages,
     hasMore: messages.length >= Math.min(Math.max(limit || 30, 1), 100),
     lastSeq: messages.length ? messages[messages.length - 1].seq : null,
@@ -33,8 +42,8 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-  const session = await getSession();
-  if (!session) return Response.json({ error: "unauth" }, { status: 401 });
+  const user = await currentUser();
+  if (!user) return Response.json({ error: "unauth" }, { status: 401 });
 
   let payload: any = {};
   try {
@@ -43,11 +52,10 @@ export async function POST(req: Request) {
     return Response.json({ error: "bad_json" }, { status: 400 });
   }
 
-  const slug = String(payload.slug || "");
-  const access = await accessRoom(slug, session);
-  if (!access.ok) {
-    return Response.json({ error: access.reason }, { status: access.status });
-  }
+  const roomId = String(payload.roomId || "");
+  const room = roomId ? await getRoom(roomId) : await publicRoom();
+  if (!room) return Response.json({ error: "notfound" }, { status: 404 });
+  if (!canRead(room, user)) return Response.json({ error: "notfound" }, { status: 404 });
 
   const body = String(payload.body || "").slice(0, 8000);
   const attachments = Array.isArray(payload.attachments)
@@ -67,8 +75,10 @@ export async function POST(req: Request) {
   }
 
   const message = await createMessage({
-    room: access.room,
-    author: { email: access.member.email, name: access.member.name, kind: "user" },
+    room,
+    authorId: user.id,
+    authorKind: "user",
+    authorName: user.name,
     body,
     replyTo: typeof payload.replyTo === "string" ? payload.replyTo : null,
     attachments,

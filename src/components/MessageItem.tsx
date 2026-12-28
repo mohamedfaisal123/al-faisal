@@ -2,12 +2,11 @@
 
 import { highlightParts } from "@/lib/mentions";
 import { formatSize, formatTime } from "@/lib/format";
-import type { Attachment, Member, MessageWithAttachments } from "@/lib/types";
+import type { Attachment, MessageWithAttachments } from "@/lib/types";
 
 type Props = {
   message: MessageWithAttachments;
-  meEmail: string;
-  members: Member[];
+  ownerName: string;
   replySource?: MessageWithAttachments | null;
 };
 
@@ -22,7 +21,6 @@ function AttachmentView({ attachment }: { attachment: Attachment }) {
       </a>
     );
   }
-
   if (attachment.kind === "video") {
     return (
       <div className="att-video">
@@ -30,7 +28,6 @@ function AttachmentView({ attachment }: { attachment: Attachment }) {
       </div>
     );
   }
-
   if (attachment.kind === "audio") {
     return (
       <div className="att-audio">
@@ -39,7 +36,6 @@ function AttachmentView({ attachment }: { attachment: Attachment }) {
       </div>
     );
   }
-
   return (
     <a className="att-file" href={url} target="_blank" rel="noreferrer" download={attachment.name}>
       <span className="att-file-icon">{attachment.kind === "pdf" ? "PDF" : "FILE"}</span>
@@ -55,19 +51,16 @@ function AttachmentView({ attachment }: { attachment: Attachment }) {
   );
 }
 
-export default function MessageItem({ message, meEmail, members, replySource }: Props) {
-  const own = message.author.email.toLowerCase() === meEmail.toLowerCase();
-  const kind = message.author.kind;
-  const parts = highlightParts(message.body, members);
-  const mailedInstinct = message.mentioned.includes("instinct");
+export default function MessageItem({ message, ownerName, replySource }: Props) {
+  const own = message.author.kind === "user";
+  const parts = highlightParts(message.body);
 
   return (
     <article className={`msg${own ? " own" : ""}`} id={`m-${message.id}`}>
       <div className="msg-head">
         <span className="msg-author">{message.author.name}</span>
-        {kind === "muse" ? <span className="badge">Muse</span> : null}
-        {kind === "instinct" ? <span className="badge dashed">Instinct</span> : null}
-        {own ? <span className="eyebrow">أنت</span> : null}
+        {!own ? <span className="badge dashed">وكيل</span> : null}
+        {own && message.author.name === ownerName ? <span className="eyebrow">أنت</span> : null}
         <time className="msg-time tnum" dateTime={message.createdAt}>
           {formatTime(message.createdAt)}
         </time>
@@ -76,7 +69,10 @@ export default function MessageItem({ message, meEmail, members, replySource }: 
       {replySource ? (
         <div className="msg-reply">
           <span>ردًّا على {replySource.author.name}</span>
-          <span className="muted" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: "60%" }}>
+          <span
+            className="muted"
+            style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: "60%" }}
+          >
             {replySource.body || (replySource.attachments.length ? "مرفق" : "")}
           </span>
         </div>
@@ -101,21 +97,6 @@ export default function MessageItem({ message, meEmail, members, replySource }: 
           {message.attachments.map((attachment) => (
             <AttachmentView key={attachment.id} attachment={attachment} />
           ))}
-        </div>
-      ) : null}
-
-      {mailedInstinct ? (
-        <div
-          className={`msg-mail${message.instinctStatus === "error" ? " warn" : ""}`}
-          title={message.instinctError || undefined}
-        >
-          {message.instinctStatus === "sent"
-            ? "أُرسل إشعار إلى Instinct بالبريد"
-            : message.instinctStatus === "error"
-              ? "تعذّر إرسال إشعار البريد إلى Instinct"
-              : message.instinctStatus === "not_configured"
-                ? "إشعار البريد غير مُهيّأ على الخادم بعد"
-                : "جارٍ إشعار Instinct…"}
         </div>
       ) : null}
     </article>

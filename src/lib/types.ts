@@ -1,18 +1,28 @@
-export type Room = {
-  id: string;
-  slug: string;
-  title: string;
-  createdBy: string;
-  createdAt: string;
-};
-
-export type Member = {
+export type User = {
   id: string;
   email: string;
   name: string;
   role: "owner" | "member";
-  joinedAt: string;
-  removedAt: string | null;
+  status: "active" | "removed";
+  notif: boolean;
+  createdAt: string;
+};
+
+export type Room = {
+  id: string;
+  kind: "public" | "private";
+  ownerId: string | null;
+  title: string;
+  createdAt: string;
+};
+
+export type ApiKey = {
+  id: string;
+  name: string;
+  prefix: string;
+  createdAt: string;
+  lastUsedAt: string | null;
+  revokedAt: string | null;
 };
 
 export type Attachment = {
@@ -27,12 +37,10 @@ export type Attachment = {
 export type MessageWithAttachments = {
   id: string;
   seq: number;
-  author: { email: string; name: string; kind: "user" | "muse" | "instinct" };
+  author: { name: string; kind: "user" | "agent" };
   body: string;
   replyTo: string | null;
   mentioned: string[];
   createdAt: string;
   attachments: Attachment[];
-  instinctStatus: string | null;
-  instinctError: string | null;
 };

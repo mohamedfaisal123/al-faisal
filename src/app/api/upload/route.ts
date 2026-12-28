@@ -1,5 +1,5 @@
-import { getSession } from "@/lib/auth";
-import { bridgeIdentity } from "@/lib/keys";
+import { currentUser } from "@/lib/auth";
+import { keyOwner } from "@/lib/agent-keys";
 import { objectKey, putObject } from "@/lib/storage";
 
 export const runtime = "nodejs";
@@ -9,9 +9,8 @@ export const maxDuration = 60;
 const MAX_BYTES = 100 * 1024 * 1024;
 
 export async function POST(req: Request) {
-  const session = await getSession();
-  const bridge = bridgeIdentity(req);
-  if (!session && !bridge) {
+  const user = (await currentUser()) || (await keyOwner(req));
+  if (!user) {
     return Response.json({ error: "unauth" }, { status: 401 });
   }
 

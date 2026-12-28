@@ -1,10 +1,12 @@
 import crypto from "node:crypto";
 import { cookies } from "next/headers";
+import { one } from "./db";
+import type { User } from "./types";
 
 export const SESSION_COOKIE = "af_session";
 const DEV_SECRET = "al-faisal-development-secret-not-for-production";
 
-export type Session = { email: string; name: string };
+export type Session = { uid: string };
 
 function secret(): string {
   const fromEnv = (process.env.AUTH_SECRET || "").trim();
@@ -39,16 +41,35 @@ export function parseSession(token: string | undefined | null): Session | null {
   }
   try {
     const parsed = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
-    if (typeof parsed?.email !== "string") return null;
-    return { email: parsed.email, name: typeof parsed.name === "string" ? parsed.name : "" };
+    if (typeof parsed?.uid !== "string") return null;
+    return { uid: parsed.uid };
   } catch {
     return null;
   }
 }
 
-export async function getSession(): Promise<Session | null> {
+export function mapUser(row: any): User {
+  return {
+    id: row.id,
+    email: row.email,
+    name: row.name,
+    role: row.role === "owner" ? "owner" : "member",
+    status: row.status === "removed" ? "removed" : "active",
+    notif: Boolean(row.notif),
+    createdAt: new Date(row.created_at).toISOString(),
+  };
+}
+
+/** The signed-in user, or null. A removed user is treated as signed out. */
+export async function currentUser(): Promise<User | null> {
   const store = await cookies();
-  return parseSession(store.get(SESSION_COOKIE)?.value);
+  const session = parseSession(store.get(SESSION_COOKIE)?.value);
+  if (!session) return null;
+  const row = await one(`SELECT * FROM users WHERE id = $1`, [session.uid]);
+  if (!row) return null;
+  const user = mapUser(row);
+  if (user.status !== "active") return null;
+  return user;
 }
 
 export function normalizeEmail(raw: string): string {

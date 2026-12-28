@@ -1,23 +1,27 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { handleOf } from "@/lib/mentions";
 import { uploadFile, type UploadedFile } from "@/lib/upload";
 import { formatDuration } from "@/lib/format";
-import type { Member, MessageWithAttachments } from "@/lib/types";
+import type { MessageWithAttachments } from "@/lib/types";
 
 type Props = {
-  slug: string;
-  members: Member[];
+  roomId: string;
   onSent: (message: MessageWithAttachments) => void;
   onError?: (message: string) => void;
 };
 
-type Candidate = { handle: string; label: string; who: string; agent?: boolean };
+type Candidate = { handle: string; label: string };
+
+const CANDIDATES: Candidate[] = [
+  { handle: "muse", label: "الوكيل" },
+  { handle: "instinct", label: "الوكيل" },
+  { handle: "agent", label: "الوكيل" },
+];
 
 type PendingUpload = { id: string; name: string; percent: number };
 
-export default function Composer({ slug, members, onSent, onError }: Props) {
+export default function Composer({ roomId, onSent, onError }: Props) {
   const [text, setText] = useState("");
   const [pending, setPending] = useState<UploadedFile[]>([]);
   const [uploads, setUploads] = useState<PendingUpload[]>([]);
@@ -34,27 +38,11 @@ export default function Composer({ slug, members, onSent, onError }: Props) {
   const chunksRef = useRef<Blob[]>([]);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  const candidates: Candidate[] = [
-    { handle: "instinct", label: "Instinct", who: "بريد المكتب", agent: true },
-    { handle: "muse", label: "Muse", who: "وكيل الغرفة", agent: true },
-    ...members.map((member) => ({
-      handle: handleOf(member.email),
-      label: member.name,
-      who: member.email,
-    })),
-  ].filter((candidate) => candidate.handle);
-
   const filtered = mention
-    ? candidates
-        .filter((candidate) => {
-          const q = mention.query.toLowerCase();
-          if (!q) return true;
-          return (
-            candidate.handle.toLowerCase().includes(q) ||
-            candidate.label.toLowerCase().includes(q)
-          );
-        })
-        .slice(0, 6)
+    ? CANDIDATES.filter(
+        (candidate) =>
+          !mention.query || candidate.handle.toLowerCase().includes(mention.query.toLowerCase())
+      )
     : [];
 
   useEffect(() => {
@@ -174,7 +162,7 @@ export default function Composer({ slug, members, onSent, onError }: Props) {
       const res = await fetch("/api/messages", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ slug, body, attachments }),
+        body: JSON.stringify({ roomId, body, attachments }),
       });
       const payload = await res.json();
       if (!res.ok) throw new Error(payload.error || "تعذّر الإرسال");
@@ -268,7 +256,7 @@ export default function Composer({ slug, members, onSent, onError }: Props) {
     <div className="composer">
       <div className="composer-inner">
         {mention && filtered.length ? (
-          <div className="mention-pop" role="listbox" aria-label="نداء عضو">
+          <div className="mention-pop" role="listbox" aria-label="نداء الوكيل">
             {filtered.map((candidate, index) => (
               <button
                 key={candidate.handle}
@@ -283,7 +271,7 @@ export default function Composer({ slug, members, onSent, onError }: Props) {
                 }}
               >
                 <span className="handle">@{candidate.handle}</span>
-                <span className="who">{candidate.agent ? candidate.who : candidate.label}</span>
+                <span className="who">{candidate.label}</span>
               </button>
             ))}
           </div>
@@ -390,7 +378,7 @@ export default function Composer({ slug, members, onSent, onError }: Props) {
             </div>
 
             <div className="composer-meta">
-              <span>@ لنداء عضو أو وكيل</span>
+              <span>@ لنداء وكيلك</span>
               <span className="desktop-only">·</span>
               <span className="desktop-only">Enter إرسال على الحاسوب</span>
               {error ? <span style={{ color: "#d99a86" }}>· {error}</span> : null}

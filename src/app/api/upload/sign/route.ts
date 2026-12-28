@@ -1,19 +1,13 @@
-import { getSession } from "@/lib/auth";
-import { bridgeIdentity } from "@/lib/keys";
+import { currentUser } from "@/lib/auth";
+import { keyOwner } from "@/lib/agent-keys";
 import { objectKey, signedUploadTarget } from "@/lib/storage";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/**
- * The browser asks here before uploading. In Supabase mode it gets a signed URL
- * and uploads straight to storage (no Vercel body-size limit). In local mode it
- * is told to post the file to /api/upload instead.
- */
 export async function POST(req: Request) {
-  const session = await getSession();
-  const bridge = bridgeIdentity(req);
-  if (!session && !bridge) {
+  const user = (await currentUser()) || (await keyOwner(req));
+  if (!user) {
     return Response.json({ error: "unauth" }, { status: 401 });
   }
 
