@@ -1,10 +1,11 @@
-import { one, dbMode } from "@/lib/db";
+import { one, dbMode, ensureMigrated } from "@/lib/db";
 import { storageMode } from "@/lib/storage";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
+  await ensureMigrated();
   const counts = await one<any>(
     `SELECT (SELECT count(*)::int FROM users) AS users,
             (SELECT count(*)::int FROM messages) AS messages,

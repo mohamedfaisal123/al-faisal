@@ -13,6 +13,8 @@ declare global {
   var __alFaisalDriver: Driver | null | undefined;
   // eslint-disable-next-line no-var
   var __alFaisalReady: Promise<void> | undefined;
+  // eslint-disable-next-line no-var
+  var __alFaisalMigrated: Promise<void> | undefined;
 }
 
 async function createDriver(): Promise<Driver> {
@@ -69,6 +71,24 @@ export async function ensureSchema(): Promise<void> {
     });
   }
   return globalThis.__alFaisalReady;
+}
+
+/**
+ * The one-time backfill, after the schema. Kept separate from ensureSchema so
+ * queries made *by* the backfill (which go through q) never wait on it.
+ */
+export async function ensureMigrated(): Promise<void> {
+  await ensureSchema();
+  if (!globalThis.__alFaisalMigrated) {
+    globalThis.__alFaisalMigrated = (async () => {
+      const { migrate } = await import("./migrate");
+      await migrate();
+    })().catch((err) => {
+      globalThis.__alFaisalMigrated = undefined;
+      throw err;
+    });
+  }
+  return globalThis.__alFaisalMigrated;
 }
 
 export async function q<T = Row>(sql: string, params: unknown[] = []): Promise<T[]> {

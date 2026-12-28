@@ -1,13 +1,9 @@
 import { currentUser } from "@/lib/auth";
-import { canRead, createMessage, getRoom, loadMessages, privateRoom, publicRoom } from "@/lib/space";
+import { agentByOwner } from "@/lib/agents";
+import { createMessage, getRoom, isMember, loadMessages, publicRoom } from "@/lib/space";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-
-async function resolveRoom(roomId: string | null, userId: string, isOwner: boolean) {
-  if (roomId) return getRoom(roomId);
-  return null;
-}
 
 export async function GET(req: Request) {
   const user = await currentUser();
@@ -21,8 +17,8 @@ export async function GET(req: Request) {
 
   const room = roomId ? await getRoom(roomId) : await publicRoom();
   if (!room) return Response.json({ error: "notfound" }, { status: 404 });
-  if (!canRead(room, user)) {
-    // Someone else's private room does not exist for this user.
+  // Access comes from membership only. A room you are not in does not exist.
+  if (room.type !== "public" && !(await isMember(room.id, user))) {
     return Response.json({ error: "notfound" }, { status: 404 });
   }
 
@@ -34,7 +30,7 @@ export async function GET(req: Request) {
   });
 
   return Response.json({
-    room: { id: room.id, kind: room.kind, title: room.title },
+    room: { id: room.id, type: room.type, title: room.title },
     messages,
     hasMore: messages.length >= Math.min(Math.max(limit || 30, 1), 100),
     lastSeq: messages.length ? messages[messages.length - 1].seq : null,
@@ -55,34 +51,42 @@ export async function POST(req: Request) {
   const roomId = String(payload.roomId || "");
   const room = roomId ? await getRoom(roomId) : await publicRoom();
   if (!room) return Response.json({ error: "notfound" }, { status: 404 });
-  if (!canRead(room, user)) return Response.json({ error: "notfound" }, { status: 404 });
+  if (room.type !== "public" && !(await isMember(room.id, user))) {
+    return Response.json({ error: "notfound" }, { status: 404 });
+  }
 
   const body = String(payload.body || "").slice(0, 8000);
-  const attachments = Array.isArray(payload.attachments)
-    ? payload.attachments
-        .filter((a: any) => a && typeof a.url === "string")
-        .slice(0, 10)
-        .map((a: any) => ({
-          name: String(a.name || "file").slice(0, 200),
-          url: String(a.url).slice(0, 1000),
-          mime: typeof a.mime === "string" ? a.mime.slice(0, 120) : "",
-          size: typeof a.size === "number" ? a.size : 0,
-        }))
-    : [];
-
+  const attachments = Array.isArray(payload.attachments) ? payload.attachments.slice(0, 10) : [];
   if (!body.trim() && attachments.length === 0) {
     return Response.json({ error: "empty" }, { status: 400 });
   }
 
+  const replyTo = payload.replyTo ? String(payload.replyTo) : null;
   const message = await createMessage({
     room,
     authorId: user.id,
     authorKind: "user",
     authorName: user.name,
     body,
-    replyTo: typeof payload.replyTo === "string" ? payload.replyTo : null,
+    replyTo,
     attachments,
   });
 
-  return Response.json({ message });
+  // Who should be notified: people by id, agents by id, never the author.
+  const agent = await agentByOwner(user.id);
+  const people = message.mentioned
+    .filter((ref) => ref.startsWith("u:"))
+    .map((ref) => ref.slice(2))
+    .filter((id) => id !== user.id);
+  const agents = message.mentioned
+    .filter((ref) => ref.startsWith("a:"))
+    .map((ref) => ref.slice(2))
+    .filter((id) => id !== agent?.id);
+
+  return Response.json({
+    message,
+    room_id: room.id,
+    room_type: room.type,
+    notified: { people, agents },
+  });
 }

@@ -1,12 +1,14 @@
-import { keyOwner } from "@/lib/agent-keys";
+import { keyAgent } from "@/lib/agent-keys";
 import { agentQueue } from "@/lib/space";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+/** Calls waiting for this agent, with the room each one lives in. */
 export async function GET(req: Request) {
-  const user = await keyOwner(req);
-  if (!user) return Response.json({ error: "unauthorized" }, { status: 401 });
+  const resolved = await keyAgent(req);
+  if (!resolved) return Response.json({ error: "unauthorized" }, { status: 401 });
+  const { user, agent } = resolved;
 
   const url = new URL(req.url);
   const sinceRaw = url.searchParams.get("since");
@@ -19,12 +21,14 @@ export async function GET(req: Request) {
     since = parsed.toISOString();
   }
 
-  const items = await agentQueue(user, since);
+  const items = await agentQueue(agent.id, since);
   const base = (process.env.APP_URL || "").replace(/\/+$/, "");
 
   return Response.json({
     now: new Date().toISOString(),
     count: items.length,
+    agent: { id: agent.id, name: agent.name, handle: agent.handle },
+    owner: { id: user.id, name: user.name },
     messages: items.map(({ message, roomId, roomType }) => ({
       id: message.id,
       room_id: roomId,
@@ -32,6 +36,7 @@ export async function GET(req: Request) {
       owner: { name: user.name },
       space_url: `${base}/space`,
       text: message.body,
+      mentioned: message.mentioned,
       created_at: message.createdAt,
       attachments: message.attachments.map((a) => ({
         name: a.name,

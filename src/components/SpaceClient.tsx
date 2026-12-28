@@ -6,9 +6,17 @@ import { useRouter } from "next/navigation";
 import Composer from "./Composer";
 import MessageItem from "./MessageItem";
 import { dayKey, formatDay, initials } from "@/lib/format";
-import type { MessageWithAttachments, User } from "@/lib/types";
+import type {
+  DirectoryAgent,
+  DirectoryUser,
+  MessageWithAttachments,
+  Peer,
+  RoomType,
+  RoomView,
+  User,
+} from "@/lib/types";
 
-type RoomSummary = { id: string; kind: "public" | "private"; title: string; messageCount: number };
+type RoomItem = RoomView & { messageCount: number };
 
 function merge(base: MessageWithAttachments[], extra: MessageWithAttachments[]) {
   const map = new Map<string, MessageWithAttachments>();
@@ -17,10 +25,39 @@ function merge(base: MessageWithAttachments[], extra: MessageWithAttachments[]) 
   return Array.from(map.values()).sort((a, b) => a.seq - b.seq);
 }
 
+function roomName(room: RoomItem): string {
+  if (room.type === "public") return "العامة";
+  if (room.type === "space") return "رومي";
+  return room.peer?.name || "خاصة";
+}
+
+function roomKindLabel(room: RoomItem): string {
+  if (room.type === "public") return "للجميع";
+  if (room.type === "space") return "أنا ووكيلي";
+  if (room.type === "dm") return "خاصة";
+  return "مع وكيل";
+}
+
+function roomHeading(room: RoomItem | null): string {
+  if (!room) return "مساحتك";
+  if (room.type === "public") return "الروم العامة";
+  if (room.type === "space") return "رومك الخاصة";
+  if (room.type === "dm") return `خاصة · ${room.peer?.name || ""}`;
+  return `خاصة · ${room.peer?.name || ""}`;
+}
+
+function roomHint(room: RoomItem | null): string {
+  if (!room) return "";
+  if (room.type === "public") return "كل الأعضاء بيشوفوا الرسائل. المنشن بيوصل لصاحبه بس.";
+  if (room.type === "space") return "أنت ووكيلك فقط. محدش بيشوفها.";
+  if (room.type === "dm") return "بينك وبين الشخص ده فقط.";
+  return "أنت ووكيل الطرف الآخر — وصاحب الوكيل بيشوف الرسائل.";
+}
+
 export default function SpaceClient({ user }: { user: User }) {
   const router = useRouter();
 
-  const [rooms, setRooms] = useState<RoomSummary[]>([]);
+  const [rooms, setRooms] = useState<RoomItem[]>([]);
   const [activeId, setActiveId] = useState<string>("");
   const [messages, setMessages] = useState<MessageWithAttachments[]>([]);
   const [hasMore, setHasMore] = useState(false);
@@ -31,21 +68,20 @@ export default function SpaceClient({ user }: { user: User }) {
   const [toast, setToast] = useState("");
   const [notifState, setNotifState] = useState("default");
   const [hasKey, setHasKey] = useState<boolean | null>(null);
+  const [people, setPeople] = useState<DirectoryUser[]>([]);
+  const [agents, setAgents] = useState<DirectoryAgent[]>([]);
+  const [dirQuery, setDirQuery] = useState("");
+  const [opening, setOpening] = useState("");
 
   const lastSeq = useRef(0);
   const loadingOlderRef = useRef(false);
   const nearBottomRef = useRef(true);
   const messagesRef = useRef<MessageWithAttachments[]>([]);
-  const activeRef = useRef("");
   const sentinelRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     messagesRef.current = messages;
   }, [messages]);
-
-  useEffect(() => {
-    activeRef.current = activeId;
-  }, [activeId]);
 
   useEffect(() => {
     if (typeof window === "undefined" || !("Notification" in window)) return;
@@ -62,24 +98,42 @@ export default function SpaceClient({ user }: { user: User }) {
     setNewCount(0);
   }, []);
 
-  // Rooms list, then the first room's messages.
-  useEffect(() => {
-    let alive = true;
-    (async () => {
+  const loadRooms = useCallback(
+    async (preferId?: string) => {
       const res = await fetch("/api/rooms", { cache: "no-store" });
       if (res.status === 401) {
         router.replace("/");
-        return;
+        return [] as RoomItem[];
       }
-      if (!res.ok) return;
+      if (!res.ok) return [] as RoomItem[];
       const data = await res.json();
-      if (!alive) return;
-      const list = (data.rooms || []) as RoomSummary[];
+      const list = (data.rooms || []) as RoomItem[];
       setRooms(list);
+      return list;
+    },
+    [router]
+  );
+
+  const loadDirectory = useCallback(async (term = "") => {
+    const res = await fetch(`/api/directory${term ? `?q=${encodeURIComponent(term)}` : ""}`, {
+      cache: "no-store",
+    });
+    if (!res.ok) return;
+    const data = await res.json();
+    setPeople((data.people || []) as DirectoryUser[]);
+    setAgents((data.agents || []) as DirectoryAgent[]);
+  }, []);
+
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      const list = await loadRooms();
+      if (!alive) return;
       const remembered = window.localStorage.getItem("af_room");
       const initial = list.find((r) => r.id === remembered) || list[0];
       if (initial) setActiveId(initial.id);
     })();
+    void loadDirectory();
     fetch("/api/me", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
@@ -91,9 +145,8 @@ export default function SpaceClient({ user }: { user: User }) {
     return () => {
       alive = false;
     };
-  }, [router]);
+  }, [loadRooms, loadDirectory]);
 
-  // Load the active room.
   useEffect(() => {
     if (!activeId) return;
     let alive = true;
@@ -141,9 +194,12 @@ export default function SpaceClient({ user }: { user: User }) {
         lastSeq.current = Math.max(lastSeq.current, incoming[incoming.length - 1].seq);
         setMessages((current) => merge(current, incoming));
 
+        // One notification per mentioned person, not one per room.
         for (const message of incoming) {
-          if (message.author.kind === "agent" && document.visibilityState === "hidden") {
-            notify(message, user.name);
+          const mentionedMe = message.mentioned.includes(`u:${user.id}`);
+          const fromOther = message.author.id !== user.id;
+          if (fromOther && (mentionedMe || message.author.kind === "agent")) {
+            notify(message, mentionedMe ? "منشن" : "رسالة جديدة");
           }
         }
         if (nearBottomRef.current) scrollToBottom();
@@ -157,7 +213,13 @@ export default function SpaceClient({ user }: { user: User }) {
       stopped = true;
       window.clearInterval(id);
     };
-  }, [activeId, router, scrollToBottom, user.name]);
+  }, [activeId, router, scrollToBottom, user.id]);
+
+  // Directory search, debounced.
+  useEffect(() => {
+    const id = window.setTimeout(() => void loadDirectory(dirQuery.trim()), 220);
+    return () => window.clearTimeout(id);
+  }, [dirQuery, loadDirectory]);
 
   useEffect(() => {
     const onScroll = () => {
@@ -215,6 +277,31 @@ export default function SpaceClient({ user }: { user: User }) {
 
   const activeRoom = rooms.find((room) => room.id === activeId) || null;
 
+  async function openWith(target: { kind: "user" | "agent"; id: string }) {
+    setOpening(target.id);
+    try {
+      const res = await fetch("/api/rooms", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(
+          target.kind === "user" ? { type: "dm", userId: target.id } : { type: "agent_dm", agentId: target.id }
+        ),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.room) {
+        showToast(data?.error || "تعذّر فتح المحادثة");
+        return;
+      }
+      const list = await loadRooms();
+      const roomId = data.room.id as string;
+      if (!list.some((room) => room.id === roomId)) await loadRooms();
+      setActiveId(roomId);
+      setDrawer(false);
+    } finally {
+      setOpening("");
+    }
+  }
+
   async function enableNotifications() {
     if (typeof window === "undefined" || !("Notification" in window)) {
       showToast("المتصفح لا يدعم الإشعارات");
@@ -233,6 +320,7 @@ export default function SpaceClient({ user }: { user: User }) {
 
   const roomList = (
     <nav className="rooms-nav" aria-label="الرومات">
+      <div className="nav-head">الرومات</div>
       {rooms.map((room) => (
         <button
           key={room.id}
@@ -244,17 +332,66 @@ export default function SpaceClient({ user }: { user: User }) {
           }}
         >
           <span className="room-tab-name">
-            {room.kind === "public" ? "العامة" : "رومي"}
-            <span className="room-tab-kind">{room.kind === "public" ? "للجميع" : "خاصة"}</span>
+            {roomName(room)}
+            <span className="room-tab-kind">{roomKindLabel(room)}</span>
           </span>
           <span className="room-tab-count tnum">{room.messageCount}</span>
         </button>
       ))}
-      <p className="rooms-note">
-        {activeRoom?.kind === "private"
-          ? "رومك: أنت ووكيلك فقط."
-          : "الروم العامة: كل الأعضاء بيشوفوا الرسائل."}
-      </p>
+
+      <div className="nav-head" style={{ marginTop: 14 }}>
+        الدليل
+      </div>
+      <input
+        className="dir-search"
+        value={dirQuery}
+        onChange={(event) => setDirQuery(event.target.value)}
+        placeholder="ابحث باسم أو إيميل أو @هاندل"
+        aria-label="بحث في الدليل"
+      />
+
+      <div className="nav-head small">الناس</div>
+      {people.filter((person) => !person.isSelf).length === 0 ? (
+        <p className="rooms-note">مفيش حد تاني لسه.</p>
+      ) : (
+        people
+          .filter((person) => !person.isSelf)
+          .map((person) => (
+            <button
+              key={person.id}
+              type="button"
+              className="dir-row"
+              disabled={opening === person.id}
+              onClick={() => void openWith({ kind: "user", id: person.id })}
+            >
+              <span className="dir-name">{person.name}</span>
+              <span className="dir-handle ltr">@{person.handle}</span>
+            </button>
+          ))
+      )}
+
+      <div className="nav-head small">الوكلاء</div>
+      {agents.length === 0 ? (
+        <p className="rooms-note">مفيش وكلاء لسه.</p>
+      ) : (
+        agents.map((agent) => (
+          <button
+            key={agent.id}
+            type="button"
+            className="dir-row"
+            disabled={opening === agent.id}
+            onClick={() => void openWith({ kind: "agent", id: agent.id })}
+          >
+            <span className="dir-name">
+              {agent.name}
+              {agent.isOwn ? <span className="room-tab-kind">وكيلك</span> : null}
+            </span>
+            <span className="dir-handle ltr">@{agent.handle}</span>
+          </button>
+        ))
+      )}
+
+      <p className="rooms-note">{roomHint(activeRoom)}</p>
     </nav>
   );
 
@@ -266,8 +403,8 @@ export default function SpaceClient({ user }: { user: User }) {
             type="button"
             className="icon-btn rooms-toggle"
             onClick={() => setDrawer(true)}
-            aria-label="الرومات"
-            title="الرومات"
+            aria-label="الرومات والدليل"
+            title="الرومات والدليل"
           >
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6">
               <path d="M4 6h16M4 12h16M4 18h10" />
@@ -277,9 +414,9 @@ export default function SpaceClient({ user }: { user: User }) {
             AL-FAISAL
           </span>
           <div className="topbar-text">
-            <div className="room-title">{activeRoom ? activeRoom.title : "مساحتك"}</div>
+            <div className="room-title">{roomHeading(activeRoom)}</div>
             <div className="room-sub">
-              {activeRoom?.kind === "private" ? "روم خاصة" : "روم عامة"} · {user.name}
+              {activeRoom?.type === "public" ? "روم عامة" : "روم خاصة"} · {user.name}
             </div>
           </div>
 
@@ -310,7 +447,7 @@ export default function SpaceClient({ user }: { user: User }) {
                 <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
               </svg>
             </Link>
-            <span className="avatar" title={user.name}>
+            <span className="avatar" title={`${user.name} · @${user.handle}`}>
               {initials(user.name)}
             </span>
           </div>
@@ -323,12 +460,11 @@ export default function SpaceClient({ user }: { user: User }) {
         <div className="thread-wrap">
           <div className="thread">
             <div className="thread-top">
-              <span className="seal">{activeRoom?.kind === "private" ? "مراسلات خاصة" : "مراسلات عامة"}</span>
+              <span className="seal">
+                {activeRoom?.type === "public" ? "مراسلات عامة" : "مراسلات خاصة"}
+              </span>
               <span className="thread-hint">
-                اكتب <span className="ltr">@</span> لنداء وكيلك
-                {activeRoom?.kind === "private"
-                  ? " — الرد ييجي هنا في الخاص."
-                  : " — لو ناديته في العامة، ردّه يظهر للجميع."}
+                اكتب <span className="ltr">@</span> لمنشن أي شخص أو وكيل — {roomHint(activeRoom)}
               </span>
             </div>
 
@@ -352,9 +488,9 @@ export default function SpaceClient({ user }: { user: User }) {
               <div className="empty-state">
                 <p style={{ margin: 0 }}>لا توجد رسائل هنا بعد.</p>
                 <p style={{ margin: "6px 0 0" }}>
-                  {activeRoom?.kind === "private"
-                    ? "اكتب لوكيلك أو أرفق مستندًا — محدش بيشوفه غيرك."
-                    : "اكتب أول رسالة، أو نادِ وكيلك بكتابة @muse."}
+                  {activeRoom?.type === "public"
+                    ? "اكتب أول رسالة، أو امنشن أي حد أو وكيل من الدليل."
+                    : "اكتب أول رسالة هنا — محدش تاني بيشوفها."}
                 </p>
               </div>
             ) : null}
@@ -394,6 +530,7 @@ export default function SpaceClient({ user }: { user: User }) {
 
           <Composer
             roomId={activeId}
+            directory={{ people, agents }}
             onSent={(message) => {
               setMessages((current) => merge(current, [message]));
               lastSeq.current = Math.max(lastSeq.current, message.seq);
@@ -412,7 +549,7 @@ export default function SpaceClient({ user }: { user: User }) {
       {drawer ? (
         <>
           <div className="drawer-scrim" onClick={() => setDrawer(false)} />
-          <div className="drawer" role="dialog" aria-label="الرومات">
+          <div className="drawer" role="dialog" aria-label="الرومات والدليل">
             <div className="drawer-head">
               <span className="brand">AL-FAISAL</span>
               <button type="button" className="btn btn-quiet" onClick={() => setDrawer(false)}>
@@ -441,11 +578,11 @@ function newMessagesLabel(count: number): string {
   return `${count} رسالة جديدة`;
 }
 
-function notify(message: MessageWithAttachments, ownerName: string) {
+function notify(message: MessageWithAttachments, reason: string) {
   if (typeof window === "undefined" || !("Notification" in window)) return;
   if (Notification.permission !== "granted") return;
   try {
-    new Notification(`${message.author.name} · ${ownerName}`, {
+    new Notification(`${message.author.name} · ${reason}`, {
       body: (message.body || (message.attachments.length ? "مرفق" : "")).slice(0, 140),
       tag: message.id,
       dir: "rtl",
@@ -455,3 +592,5 @@ function notify(message: MessageWithAttachments, ownerName: string) {
     /* the browser can still block it */
   }
 }
+
+export type { Peer, RoomType };

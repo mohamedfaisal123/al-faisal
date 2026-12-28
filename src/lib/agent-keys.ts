@@ -1,7 +1,9 @@
 import crypto from "node:crypto";
-import { one } from "./db";
+import { ensureMigrated, one } from "./db";
 import type { User } from "./types";
 import { mapUser } from "./auth";
+import { ensureAgent } from "./agents";
+import type { Agent } from "./types";
 
 export const KEY_PREFIX = "af";
 
@@ -30,6 +32,7 @@ export function presentedKey(req: Request): string | null {
 
 /** Resolves the agent key on a request to its owner, or null. */
 export async function keyOwner(req: Request): Promise<User | null> {
+  await ensureMigrated();
   const presented = presentedKey(req);
   if (!presented) return null;
   const row = await one(
@@ -43,4 +46,12 @@ export async function keyOwner(req: Request): Promise<User | null> {
   if (user.status !== "active") return null;
   await one(`UPDATE api_keys SET last_used_at = now() WHERE id = $1 RETURNING id`, [row.key_id]);
   return user;
+}
+
+/** Resolves the key on a request to the agent it belongs to. */
+export async function keyAgent(req: Request): Promise<{ user: User; agent: Agent } | null> {
+  const user = await keyOwner(req);
+  if (!user) return null;
+  const agent = await ensureAgent(user);
+  return { user, agent };
 }

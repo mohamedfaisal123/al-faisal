@@ -1,11 +1,14 @@
 import { cookies } from "next/headers";
 import { SESSION_COOKIE, displayName, isEmail, mapUser, normalizeEmail, serializeSession } from "@/lib/auth";
-import { one } from "@/lib/db";
+import { ensureAgent, uniqueHandle } from "@/lib/agents";
+import { ensureMigrated, one } from "@/lib/db";
 import { newId } from "@/lib/ids";
+import { ensurePublicMembership, spaceRoom } from "@/lib/space";
 
 export const runtime = "nodejs";
 
 export async function POST(req: Request) {
+  await ensureMigrated();
   let payload: any = {};
   try {
     payload = await req.json();
@@ -42,6 +45,18 @@ export async function POST(req: Request) {
   }
 
   const user = mapUser(row);
+
+  // Every account gets a handle, its agent, the shared room and its own space
+  // on first sign-in, so the directory and the mention picker are live at once.
+  if (!user.handle) {
+    const handle = await uniqueHandle(email, "user", user.id);
+    await one(`UPDATE users SET handle = $1 WHERE id = $2 RETURNING id`, [handle, user.id]);
+    user.handle = handle;
+  }
+  await ensureAgent(user);
+  await ensurePublicMembership(user);
+  await spaceRoom(user);
+
   const store = await cookies();
   store.set(SESSION_COOKIE, serializeSession({ uid: user.id }), {
     httpOnly: true,

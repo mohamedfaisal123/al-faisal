@@ -1,6 +1,7 @@
 import { currentUser } from "@/lib/auth";
-import { one } from "@/lib/db";
-import { privateRoom, publicRoom } from "@/lib/space";
+import { agentById } from "@/lib/agents";
+import { one, q } from "@/lib/db";
+import { findOrCreateAgentDm, findOrCreateDm, listRooms, spaceRoom } from "@/lib/space";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -9,19 +10,57 @@ export async function GET() {
   const user = await currentUser();
   if (!user) return Response.json({ error: "unauth" }, { status: 401 });
 
-  const shared = await publicRoom();
-  const mine = await privateRoom(user);
+  // Make sure the personal space exists before listing.
+  await spaceRoom(user);
+  const rooms = await listRooms(user);
 
-  const counts = await one<any>(
-    `SELECT (SELECT count(*)::int FROM messages WHERE room_id = $1) AS pub,
-            (SELECT count(*)::int FROM messages WHERE room_id = $2) AS priv`,
-    [shared.id, mine.id]
+  const counts = await q(
+    `SELECT room_id, count(*)::int AS n FROM messages
+      WHERE room_id = ANY($1::text[]) GROUP BY room_id`,
+    [rooms.map((r) => r.id)]
   );
+  const byRoom = new Map<string, number>();
+  for (const row of counts as any[]) byRoom.set(row.room_id, Number(row.n));
 
   return Response.json({
-    rooms: [
-      { id: shared.id, kind: "public", title: "العامة", messageCount: Number(counts?.pub || 0) },
-      { id: mine.id, kind: "private", title: "رومي", messageCount: Number(counts?.priv || 0) },
-    ],
+    rooms: rooms.map((room) => ({
+      ...room,
+      messageCount: byRoom.get(room.id) || 0,
+    })),
   });
+}
+
+/** Starts (or reopens) a room with a person or with somebody's agent. */
+export async function POST(req: Request) {
+  const user = await currentUser();
+  if (!user) return Response.json({ error: "unauth" }, { status: 401 });
+
+  let payload: any = {};
+  try {
+    payload = await req.json();
+  } catch {
+    payload = {};
+  }
+
+  const type = String(payload.type || "");
+  if (type === "dm") {
+    const otherId = String(payload.userId || "");
+    if (!otherId) return Response.json({ error: "userId مطلوب" }, { status: 400 });
+    if (otherId === user.id) return Response.json({ error: "مش ممكن تبدأ محادثة مع نفسك" }, { status: 400 });
+    const other = await one(`SELECT id FROM users WHERE id = $1 AND status = 'active'`, [otherId]);
+    if (!other) return Response.json({ error: "notfound" }, { status: 404 });
+    const room = await findOrCreateDm(user, otherId);
+    return Response.json({ room });
+  }
+
+  if (type === "agent_dm") {
+    const agentId = String(payload.agentId || "");
+    if (!agentId) return Response.json({ error: "agentId مطلوب" }, { status: 400 });
+    const agent = await agentById(agentId);
+    if (!agent) return Response.json({ error: "notfound" }, { status: 404 });
+    const room = await findOrCreateAgentDm(user, agent.id, agent.ownerId);
+    return Response.json({ room });
+  }
+
+  return Response.json({ error: "type غير معروف" }, { status: 400 });
 }

@@ -3,25 +3,20 @@
 import { useEffect, useRef, useState } from "react";
 import { uploadFile, type UploadedFile } from "@/lib/upload";
 import { formatDuration } from "@/lib/format";
-import type { MessageWithAttachments } from "@/lib/types";
+import type { DirectoryAgent, DirectoryUser, MessageWithAttachments } from "@/lib/types";
 
 type Props = {
   roomId: string;
   onSent: (message: MessageWithAttachments) => void;
   onError?: (message: string) => void;
+  directory?: { people: DirectoryUser[]; agents: DirectoryAgent[] };
 };
 
-type Candidate = { handle: string; label: string };
-
-const CANDIDATES: Candidate[] = [
-  { handle: "muse", label: "الوكيل" },
-  { handle: "instinct", label: "الوكيل" },
-  { handle: "agent", label: "الوكيل" },
-];
+type Candidate = { handle: string; label: string; kind: "user" | "agent" };
 
 type PendingUpload = { id: string; name: string; percent: number };
 
-export default function Composer({ roomId, onSent, onError }: Props) {
+export default function Composer({ roomId, onSent, onError, directory }: Props) {
   const [text, setText] = useState("");
   const [pending, setPending] = useState<UploadedFile[]>([]);
   const [uploads, setUploads] = useState<PendingUpload[]>([]);
@@ -38,10 +33,23 @@ export default function Composer({ roomId, onSent, onError }: Props) {
   const chunksRef = useRef<Blob[]>([]);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
+  const candidates: Candidate[] = [
+    ...(directory?.agents || []).map((agent) => ({
+      handle: agent.handle,
+      label: `${agent.name} · وكيل ${agent.ownerName}`,
+      kind: "agent" as const,
+    })),
+    ...(directory?.people || [])
+      .filter((person) => !person.isSelf)
+      .map((person) => ({ handle: person.handle, label: `${person.name} · شخص`, kind: "user" as const })),
+  ].filter((candidate) => Boolean(candidate.handle));
+
   const filtered = mention
-    ? CANDIDATES.filter(
+    ? candidates.filter(
         (candidate) =>
-          !mention.query || candidate.handle.toLowerCase().includes(mention.query.toLowerCase())
+          !mention.query ||
+          candidate.handle.toLowerCase().includes(mention.query.toLowerCase()) ||
+          candidate.label.toLowerCase().includes(mention.query.toLowerCase())
       )
     : [];
 
@@ -257,23 +265,31 @@ export default function Composer({ roomId, onSent, onError }: Props) {
       <div className="composer-inner">
         {mention && filtered.length ? (
           <div className="mention-pop" role="listbox" aria-label="نداء الوكيل">
-            {filtered.map((candidate, index) => (
-              <button
-                key={candidate.handle}
-                type="button"
-                role="option"
-                aria-selected={index === activeIndex}
-                data-active={index === activeIndex}
-                className="mention-item"
-                onMouseDown={(event) => {
-                  event.preventDefault();
-                  insertMention(candidate);
-                }}
-              >
-                <span className="handle">@{candidate.handle}</span>
-                <span className="who">{candidate.label}</span>
-              </button>
-            ))}
+            {filtered.map((candidate, index) => {
+              const previous = index > 0 ? filtered[index - 1] : null;
+              const showGroup = !previous || previous.kind !== candidate.kind;
+              return (
+                <div key={candidate.handle}>
+                  {showGroup ? (
+                    <div className="mention-group">{candidate.kind === "agent" ? "الوكلاء" : "الناس"}</div>
+                  ) : null}
+                  <button
+                    type="button"
+                    role="option"
+                    aria-selected={index === activeIndex}
+                    data-active={index === activeIndex}
+                    className="mention-item"
+                    onMouseDown={(event) => {
+                      event.preventDefault();
+                      insertMention(candidate);
+                    }}
+                  >
+                    <span className="handle">@{candidate.handle}</span>
+                    <span className="who">{candidate.label}</span>
+                  </button>
+                </div>
+              );
+            })}
           </div>
         ) : null}
 

@@ -2,19 +2,26 @@ export type User = {
   id: string;
   email: string;
   name: string;
+  handle: string;
   role: "owner" | "member";
   status: "active" | "removed";
   notif: boolean;
   createdAt: string;
 };
 
+export type RoomType = "public" | "space" | "dm" | "agent_dm";
+
+export type Peer = { kind: "user" | "agent"; id: string; name: string; handle: string };
+
 export type Room = {
   id: string;
-  kind: "public" | "private";
-  ownerId: string | null;
+  type: RoomType;
   title: string;
+  ownerId: string | null;
   createdAt: string;
 };
+
+export type RoomView = Room & { peer: Peer | null; members: Peer[] };
 
 export type ApiKey = {
   id: string;
@@ -23,6 +30,32 @@ export type ApiKey = {
   createdAt: string;
   lastUsedAt: string | null;
   revokedAt: string | null;
+};
+
+export type Agent = {
+  id: string;
+  ownerId: string;
+  name: string;
+  handle: string;
+};
+
+export type DirectoryUser = {
+  kind: "user";
+  id: string;
+  name: string;
+  email: string;
+  handle: string;
+  isSelf: boolean;
+};
+
+export type DirectoryAgent = {
+  kind: "agent";
+  id: string;
+  name: string;
+  handle: string;
+  ownerId: string;
+  ownerName: string;
+  isOwn: boolean;
 };
 
 export type Attachment = {
@@ -37,7 +70,7 @@ export type Attachment = {
 export type MessageWithAttachments = {
   id: string;
   seq: number;
-  author: { name: string; kind: "user" | "agent" };
+  author: { id: string | null; name: string; kind: "user" | "agent" };
   body: string;
   replyTo: string | null;
   mentioned: string[];

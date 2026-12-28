@@ -1,9 +1,9 @@
-import { keyOwner } from "@/lib/agent-keys";
+import { keyAgent } from "@/lib/agent-keys";
 import {
   attachmentFromBridge,
-  canRead,
   createMessage,
   getRoom,
+  isAgentMember,
   messageContext,
   publicRoom,
 } from "@/lib/space";
@@ -12,13 +12,15 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /**
- * The agent writes as its owner's agent. Either reply to a message (the reply
- * lands in that message's room) or start a message in a room_id (the public
- * room by default). It can never reach a room its owner cannot read.
+ * The agent writes as itself. Either reply to a message (the reply lands in that
+ * message's room) or start a message in a room_id (the public room by default).
+ * It can only write where it is a member, which is how a room it was not invited
+ * to stays invisible.
  */
 export async function POST(req: Request) {
-  const user = await keyOwner(req);
-  if (!user) return Response.json({ error: "unauthorized" }, { status: 401 });
+  const resolved = await keyAgent(req);
+  if (!resolved) return Response.json({ error: "unauthorized" }, { status: 401 });
+  const { agent } = resolved;
 
   let payload: any = {};
   try {
@@ -35,7 +37,7 @@ export async function POST(req: Request) {
     const context = await messageContext(replyTo);
     if (!context) return Response.json({ error: "reply_to not found" }, { status: 404 });
     room = await getRoom(context.roomId);
-    if (!room || !canRead(room, user)) {
+    if (!room || !(await isAgentMember(room.id, agent.id))) {
       return Response.json({ error: "reply_to not found" }, { status: 404 });
     }
     if (requestedRoom && requestedRoom !== room.id) {
@@ -46,7 +48,7 @@ export async function POST(req: Request) {
     }
   } else {
     room = requestedRoom ? await getRoom(requestedRoom) : await publicRoom();
-    if (!room || !canRead(room, user)) {
+    if (!room || !(await isAgentMember(room.id, agent.id))) {
       return Response.json({ error: "room not found" }, { status: 404 });
     }
   }
@@ -60,10 +62,10 @@ export async function POST(req: Request) {
     return Response.json({ error: "empty" }, { status: 400 });
   }
 
-  const name = String(payload.name || "Agent").trim().slice(0, 40) || "Agent";
+  const name = String(payload.name || agent.name || "Agent").trim().slice(0, 40) || "Agent";
   const message = await createMessage({
     room,
-    authorId: null,
+    authorId: agent.id,
     authorKind: "agent",
     authorName: name,
     body: text,
@@ -74,7 +76,8 @@ export async function POST(req: Request) {
   return Response.json({
     ok: true,
     room_id: room.id,
-    room_type: room.kind,
+    room_type: room.type,
+    agent: { id: agent.id, handle: agent.handle },
     message,
   });
 }

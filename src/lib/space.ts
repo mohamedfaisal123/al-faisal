@@ -1,7 +1,21 @@
 import { one, q } from "./db";
 import { newId } from "./ids";
-import { extractMentions, kindOf } from "./mentions";
-import type { Attachment, MessageWithAttachments, Room, User } from "./types";
+import { kindOf } from "./mentions";
+import type { Attachment, MessageWithAttachments, User } from "./types";
+
+export type RoomType = "public" | "space" | "dm" | "agent_dm";
+
+export type Peer = { kind: "user" | "agent"; id: string; name: string; handle: string };
+
+export type Room = {
+  id: string;
+  type: RoomType;
+  title: string;
+  ownerId: string | null;
+  createdAt: string;
+};
+
+export type RoomView = Room & { peer: Peer | null; members: Peer[] };
 
 const MESSAGE_SELECT = `
   SELECT m.seq, m.id, m.body, m.reply_to, m.mentioned, m.created_at,
@@ -20,7 +34,11 @@ export function mapMessage(row: any): MessageWithAttachments {
   return {
     id: row.id,
     seq: Number(row.seq),
-    author: { name: row.author_name, kind: (row.author_kind || "user") as "user" | "agent" },
+    author: {
+      id: row.author_id || null,
+      name: row.author_name,
+      kind: (row.author_kind || "user") as "user" | "agent",
+    },
     body: row.body || "",
     replyTo: row.reply_to || null,
     mentioned: Array.isArray(row.mentioned) ? row.mentioned : [],
@@ -36,39 +54,47 @@ export function mapMessage(row: any): MessageWithAttachments {
   };
 }
 
-
 export function mapRoom(row: any): Room {
+  const type = (row.type || (row.kind === "public" ? "public" : "space")) as RoomType;
   return {
     id: row.id,
-    kind: row.kind === "public" ? "public" : "private",
-    ownerId: row.owner_id || null,
+    type,
     title: row.title,
+    ownerId: row.owner_id || null,
     createdAt: new Date(row.created_at).toISOString(),
   };
 }
 
+/* ---------------------------------------------------------------- rooms --- */
+
 export async function publicRoom(): Promise<Room> {
-  const existing = await one(`SELECT * FROM rooms WHERE kind = 'public' LIMIT 1`);
+  const existing = await one(`SELECT * FROM rooms WHERE type = 'public' LIMIT 1`);
   if (existing) return mapRoom(existing);
   const row = await one(
-    `INSERT INTO rooms (id, kind, owner_id, title) VALUES ($1, 'public', NULL, 'العامة')
+    `INSERT INTO rooms (id, kind, owner_id, title, type) VALUES ($1, 'public', NULL, 'العامة', 'public')
      ON CONFLICT DO NOTHING RETURNING *`,
     [newId()]
   );
   if (row) return mapRoom(row);
-  return mapRoom(await one(`SELECT * FROM rooms WHERE kind = 'public' LIMIT 1`));
+  return mapRoom(await one(`SELECT * FROM rooms WHERE type = 'public' LIMIT 1`));
 }
 
-export async function privateRoom(user: User): Promise<Room> {
-  const existing = await one(`SELECT * FROM rooms WHERE kind = 'private' AND owner_id = $1 LIMIT 1`, [user.id]);
-  if (existing) return mapRoom(existing);
-  const row = await one(
-    `INSERT INTO rooms (id, kind, owner_id, title) VALUES ($1, 'private', $2, 'رومي')
-     ON CONFLICT DO NOTHING RETURNING *`,
-    [newId(), user.id]
-  );
-  if (row) return mapRoom(row);
-  return mapRoom(await one(`SELECT * FROM rooms WHERE kind = 'private' AND owner_id = $1 LIMIT 1`, [user.id]));
+/** The user's own space: them and their agent, nobody else. */
+export async function spaceRoom(user: User): Promise<Room> {
+  let room = await one(`SELECT * FROM rooms WHERE type = 'space' AND owner_id = $1 LIMIT 1`, [user.id]);
+  if (!room) {
+    const created = await one(
+      `INSERT INTO rooms (id, kind, owner_id, title, type) VALUES ($1, 'private', $2, 'رومي', 'space')
+       ON CONFLICT DO NOTHING RETURNING *`,
+      [newId(), user.id]
+    );
+    room = created || (await one(`SELECT * FROM rooms WHERE type = 'space' AND owner_id = $1 LIMIT 1`, [user.id]));
+  }
+  const mapped = mapRoom(room);
+  await addMember(mapped.id, "user", user.id);
+  const agent = await one(`SELECT id FROM agents WHERE owner_id = $1`, [user.id]);
+  if (agent) await addMember(mapped.id, "agent", agent.id);
+  return mapped;
 }
 
 export async function getRoom(id: string): Promise<Room | null> {
@@ -76,10 +102,123 @@ export async function getRoom(id: string): Promise<Room | null> {
   return row ? mapRoom(row) : null;
 }
 
-export function canRead(room: Room, user: User): boolean {
-  if (room.kind === "public") return true;
-  return room.ownerId === user.id;
+export async function addMember(roomId: string, kind: "user" | "agent", id: string): Promise<void> {
+  await q(
+    `INSERT INTO room_members (room_id, member_kind, member_id) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`,
+    [roomId, kind, id]
+  );
 }
+
+export async function membersOf(roomId: string): Promise<Peer[]> {
+  const rows = await q(
+    `SELECT m.member_kind, m.member_id,
+            COALESCE(u.name, a.name) AS name,
+            COALESCE(u.handle, a.handle) AS handle
+       FROM room_members m
+       LEFT JOIN users u ON m.member_kind = 'user' AND u.id = m.member_id
+       LEFT JOIN agents a ON m.member_kind = 'agent' AND a.id = m.member_id
+      WHERE m.room_id = $1
+      ORDER BY m.member_kind, name`,
+    [roomId]
+  );
+  return rows.map((r: any) => ({
+    kind: r.member_kind as "user" | "agent",
+    id: r.member_id,
+    name: r.name || "—",
+    handle: r.handle || "",
+  }));
+}
+
+/** Membership is the only access rule. */
+export async function isMember(roomId: string, user: User): Promise<boolean> {
+  const row = await one(
+    `SELECT 1 AS ok FROM room_members WHERE room_id = $1 AND member_kind = 'user' AND member_id = $2`,
+    [roomId, user.id]
+  );
+  return Boolean(row);
+}
+
+export async function isAgentMember(roomId: string, agentId: string): Promise<boolean> {
+  const row = await one(
+    `SELECT 1 AS ok FROM room_members WHERE room_id = $1 AND member_kind = 'agent' AND member_id = $2`,
+    [roomId, agentId]
+  );
+  return Boolean(row);
+}
+
+export async function ensurePublicMembership(user: User): Promise<void> {
+  const room = await publicRoom();
+  await addMember(room.id, "user", user.id);
+}
+
+export async function listRooms(user: User): Promise<RoomView[]> {
+  await ensurePublicMembership(user);
+  const rows = await q(
+    `SELECT r.* FROM rooms r
+       JOIN room_members m ON m.room_id = r.id AND m.member_kind = 'user' AND m.member_id = $1
+      WHERE r.type IN ('public', 'space', 'dm', 'agent_dm')
+      ORDER BY CASE r.type WHEN 'public' THEN 0 WHEN 'space' THEN 1 ELSE 2 END, r.created_at`,
+    [user.id]
+  );
+  const views: RoomView[] = [];
+  for (const row of rows) {
+    const room = mapRoom(row);
+    const members = await membersOf(room.id);
+    const peer =
+      room.type === "dm" || room.type === "agent_dm"
+        ? members.find((m) => !(m.kind === "user" && m.id === user.id)) || null
+        : null;
+    views.push({ ...room, members, peer });
+  }
+  return views;
+}
+
+async function roomWithExactMembers(type: RoomType, wanted: { kind: "user" | "agent"; id: string }[]): Promise<Room | null> {
+  const rows = await q(`SELECT id FROM rooms WHERE type = $1`, [type]);
+  for (const row of rows) {
+    const members = await membersOf(row.id);
+    if (members.length !== wanted.length) continue;
+    const match = wanted.every((w) => members.some((m) => m.kind === w.kind && m.id === w.id));
+    if (match) return mapRoom(await one(`SELECT * FROM rooms WHERE id = $1`, [row.id]));
+  }
+  return null;
+}
+
+export async function findOrCreateDm(user: User, otherUserId: string): Promise<Room> {
+  const existing = await roomWithExactMembers("dm", [
+    { kind: "user", id: user.id },
+    { kind: "user", id: otherUserId },
+  ]);
+  if (existing) return existing;
+  const row = await one(
+    `INSERT INTO rooms (id, kind, owner_id, title, type) VALUES ($1, 'dm', NULL, 'خاصة', 'dm') RETURNING *`,
+    [newId()]
+  );
+  const room = mapRoom(row);
+  await addMember(room.id, "user", user.id);
+  await addMember(room.id, "user", otherUserId);
+  return room;
+}
+
+/** A room between a user and somebody's agent; the agent's owner is a member too. */
+export async function findOrCreateAgentDm(user: User, agentId: string, agentOwnerId: string): Promise<Room> {
+  const wanted: { kind: "user" | "agent"; id: string }[] = [
+    { kind: "agent", id: agentId },
+    { kind: "user", id: user.id },
+  ];
+  if (agentOwnerId && agentOwnerId !== user.id) wanted.push({ kind: "user", id: agentOwnerId });
+  const existing = await roomWithExactMembers("agent_dm", wanted);
+  if (existing) return existing;
+  const row = await one(
+    `INSERT INTO rooms (id, kind, owner_id, title, type) VALUES ($1, 'agent_dm', $2, 'مع وكيل', 'agent_dm') RETURNING *`,
+    [newId(), agentOwnerId || null]
+  );
+  const room = mapRoom(row);
+  for (const w of wanted) await addMember(room.id, w.kind, w.id);
+  return room;
+}
+
+/* ------------------------------------------------------------- messages --- */
 
 export async function loadMessages(options: {
   roomId: string;
@@ -111,6 +250,26 @@ export async function loadMessages(options: {
 
 export type IncomingAttachment = { name: string; url: string; mime?: string; size?: number };
 
+/** Turns "@handle" into "u:<userId>" / "a:<agentId>" refs against the live directory. */
+export async function resolveMentions(body: string): Promise<string[]> {
+  const handles = new Set<string>();
+  for (const match of (body || "").matchAll(/@([a-zA-Z0-9._-]{2,40})/g)) {
+    handles.add(match[1].toLowerCase());
+  }
+  if (!handles.size) return [];
+  const refs: string[] = [];
+  for (const handle of handles) {
+    const agent = await one(`SELECT id FROM agents WHERE lower(handle) = $1`, [handle]);
+    if (agent) {
+      refs.push(`a:${agent.id}`);
+      continue;
+    }
+    const user = await one(`SELECT id FROM users WHERE lower(handle) = $1 AND status = 'active'`, [handle]);
+    if (user) refs.push(`u:${user.id}`);
+  }
+  return refs;
+}
+
 export async function createMessage(input: {
   room: Room;
   authorId: string | null;
@@ -119,9 +278,10 @@ export async function createMessage(input: {
   body: string;
   replyTo?: string | null;
   attachments?: IncomingAttachment[];
+  mentioned?: string[];
 }): Promise<MessageWithAttachments> {
   const id = newId();
-  const mentioned = extractMentions(input.body || "");
+  const mentioned = input.mentioned ?? (await resolveMentions(input.body || ""));
 
   await q(
     `INSERT INTO messages (id, room_id, author_id, author_kind, author_name, body, reply_to, mentioned)
@@ -149,24 +309,34 @@ export async function getMessageById(id: string): Promise<MessageWithAttachments
 }
 
 export async function messageContext(id: string) {
-  const row = await one(`SELECT room_id, author_id FROM messages WHERE id = $1`, [id]);
-  return row ? { roomId: row.room_id as string, authorId: (row.author_id as string) || null } : null;
+  const row = await one(`SELECT room_id, author_id, author_kind FROM messages WHERE id = $1`, [id]);
+  return row
+    ? {
+        roomId: row.room_id as string,
+        authorId: (row.author_id as string) || null,
+        authorKind: (row.author_kind as string) || "user",
+      }
+    : null;
 }
 
-/** Messages in this user's space that call the agent and have no agent reply yet. */
-/** Calls to an agent: in its owner's private room, or ones the owner made in public. */
-export async function agentQueue(user: User, since: string | null) {
-  const params: unknown[] = [user.id];
+/* ---------------------------------------------------------------- agent --- */
+
+/**
+ * Calls waiting for this agent: rooms it is a member of, where it was mentioned
+ * or which are a direct room with it, and where it has not answered yet.
+ */
+export async function agentQueue(agentId: string, since: string | null) {
+  const params: unknown[] = [agentId];
   let sql = `${MESSAGE_SELECT}
     JOIN rooms r ON r.id = m.room_id
-    WHERE 'agent' = ANY(m.mentioned)
+    JOIN room_members rm
+      ON rm.room_id = m.room_id AND rm.member_kind = 'agent' AND rm.member_id = $1
+    WHERE ($${params.length + 1} = ANY(m.mentioned) OR r.type = 'agent_dm')
+      AND m.author_kind <> 'agent'
       AND NOT EXISTS (
         SELECT 1 FROM messages rep WHERE rep.reply_to = m.id AND rep.author_kind = 'agent'
-      )
-      AND (
-        (r.kind = 'private' AND r.owner_id = $1)
-        OR (r.kind = 'public' AND m.author_id = $1)
       )`;
+  params.push(`a:${agentId}`);
   if (since) {
     params.push(since);
     sql += ` AND m.created_at > $${params.length}`;
@@ -174,21 +344,24 @@ export async function agentQueue(user: User, since: string | null) {
   sql += ` ORDER BY m.seq ASC LIMIT 100`;
   const rows = await q(sql, params);
 
-  // Attach the room each message lives in, so the agent replies in the right place.
-  const roomRows = await q(`SELECT id, kind FROM rooms`);
-  const kindById = new Map<string, string>(roomRows.map((r: any) => [r.id, r.kind]));
-  const roomByMessage = await q(
-    `SELECT id, room_id FROM messages WHERE id = ANY($1::text[])`,
-    [rows.map((r: any) => r.id)]
+  const roomRows = await q(
+    `SELECT DISTINCT r.id, r.type FROM rooms r
+       JOIN room_members rm ON rm.room_id = r.id AND rm.member_kind = 'agent' AND rm.member_id = $1`,
+    [agentId]
   );
-  const roomOf = new Map<string, string>(roomByMessage.map((r: any) => [r.id, r.room_id]));
+  const typeById = new Map<string, string>(roomRows.map((r: any) => [r.id, r.type]));
+  const roomOf = new Map<string, string>();
+  if (rows.length) {
+    const pairs = await q(`SELECT id, room_id FROM messages WHERE id = ANY($1::text[])`, [rows.map((r: any) => r.id)]);
+    for (const p of pairs) roomOf.set(p.id, p.room_id);
+  }
 
   return rows.map((row: any) => {
     const roomId = roomOf.get(row.id) || "";
     return {
       message: mapMessage(row),
       roomId,
-      roomType: (kindById.get(roomId) === "public" ? "public" : "private") as "public" | "private",
+      roomType: (typeById.get(roomId) || "space") as RoomType,
     };
   });
 }

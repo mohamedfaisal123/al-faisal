@@ -1,31 +1,28 @@
-export const AGENT_MENTIONS = ["muse", "instinct", "agent"] as const;
-const WORD_END = "(?![\\p{L}\\p{N}_])";
-
-/** True when the text calls the account's agent. */
-export function mentionsAgent(body: string): boolean {
-  if (!body) return false;
-  return AGENT_MENTIONS.some((name) => new RegExp(`@${name}${WORD_END}`, "iu").test(body));
-}
-
-export function extractMentions(body: string): string[] {
-  return mentionsAgent(body) ? ["agent"] : [];
-}
+export const MENTION_RE = /@([a-zA-Z0-9._-]{2,40})/g;
 
 /** Splits text into plain and mention segments so the UI can style mentions. */
 export function highlightParts(body: string): { text: string; mention: boolean }[] {
   if (!body) return [];
-  const alternation = AGENT_MENTIONS.join("|");
-  const re = new RegExp(`(@(?:${alternation})${WORD_END})`, "giu");
+  const re = new RegExp(MENTION_RE.source, "g");
   const parts: { text: string; mention: boolean }[] = [];
   let last = 0;
   for (const match of body.matchAll(re)) {
     const index = match.index ?? 0;
     if (index > last) parts.push({ text: body.slice(last, index), mention: false });
-    parts.push({ text: match[1], mention: true });
-    last = index + match[1].length;
+    parts.push({ text: match[0], mention: true });
+    last = index + match[0].length;
   }
   if (last < body.length) parts.push({ text: body.slice(last), mention: false });
   return parts;
+}
+
+/** The handles mentioned in a body, lowercased, without the @. */
+export function mentionedHandles(body: string): string[] {
+  const found = new Set<string>();
+  for (const match of (body || "").matchAll(new RegExp(MENTION_RE.source, "g"))) {
+    found.add(match[1].toLowerCase());
+  }
+  return Array.from(found);
 }
 
 export function kindOf(mime: string, name: string): "image" | "video" | "audio" | "pdf" | "file" {

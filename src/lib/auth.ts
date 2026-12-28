@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { cookies } from "next/headers";
-import { one } from "./db";
+import { ensureMigrated, one } from "./db";
 import type { User } from "./types";
 
 export const SESSION_COOKIE = "af_session";
@@ -53,6 +53,7 @@ export function mapUser(row: any): User {
     id: row.id,
     email: row.email,
     name: row.name,
+    handle: row.handle || "",
     role: row.role === "owner" ? "owner" : "member",
     status: row.status === "removed" ? "removed" : "active",
     notif: Boolean(row.notif),
@@ -62,6 +63,7 @@ export function mapUser(row: any): User {
 
 /** The signed-in user, or null. A removed user is treated as signed out. */
 export async function currentUser(): Promise<User | null> {
+  await ensureMigrated();
   const store = await cookies();
   const session = parseSession(store.get(SESSION_COOKIE)?.value);
   if (!session) return null;
