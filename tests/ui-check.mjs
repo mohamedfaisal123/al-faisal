@@ -305,7 +305,7 @@ const kickPage = await kick.newPage();
 const victimLogin = await fetch(APP + "/api/auth/login", {
   method: "POST",
   headers: { "content-type": "application/json" },
-  body: JSON.stringify({ email: "omar@example.com", name: "عمر الشاذلي" }),
+  body: JSON.stringify({ email: `omar${Date.now()}@example.com`, name: "عمر الشاذلي" }),
 });
 const victimCookie = victimLogin.headers.get("set-cookie").split(";")[0];
 await fetch(APP + `/api/rooms/${SLUG}`, { headers: { cookie: victimCookie } });
@@ -314,7 +314,8 @@ await kickPage.goto(`${APP}/room/${SLUG}`, { waitUntil: "networkidle" });
 await kickPage.waitForSelector(".msg", { timeout: 15000 });
 await shot(kickPage, "mobile-17-member-view");
 const members = await (await fetch(APP + `/api/rooms/${SLUG}`, { headers: { cookie: ownerCookie } })).json();
-const victim = members.members.find((m) => m.email === "omar@example.com");
+const victim = members.members.find((m) => m.name === "عمر الشاذلي" && m.role === "member");
+if (!victim) throw new Error("victim not found");
 await fetch(APP + `/api/rooms/${SLUG}/members/${victim.id}`, { method: "DELETE", headers: { cookie: ownerCookie } });
 await kickPage.waitForTimeout(6000);
 const removedShown = (await kickPage.locator(".notice").count()) > 0;

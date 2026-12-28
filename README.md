@@ -247,3 +247,29 @@ src/components     LoginForm, NewRoomForm, RoomClient, Composer, MessageItem, Me
 src/lib            db (pg / PGlite), schema, auth, mentions, storage, mail, rooms, format
 tests/ui-check.mjs Playwright end-to-end check against a running server
 ```
+
+## Getting the code into GitHub
+
+The handover includes a git bundle (full history) and a source zip. Either works:
+
+**A. From the bundle**
+
+```bash
+git clone al-faisal.bundle al-faisal
+cd al-faisal
+git remote set-url origin https://github.com/<your-account>/al-faisal.git
+git push -u origin main
+```
+
+**B. From the zip**
+
+```bash
+unzip al-faisal-source.zip -d al-faisal
+cd al-faisal
+git init && git add -A && git commit -m "AL-Faisal"
+git remote add origin https://github.com/<your-account>/al-faisal.git
+git push -u origin main
+```
+
+Create the repository on GitHub first (private is fine), empty, without a README. Then import it on
+Vercel as in step 5.
