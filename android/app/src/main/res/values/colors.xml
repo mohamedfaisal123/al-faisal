@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Mirrors the web tokens in src/app/globals.css -->
+    <color name="ink">#0D0F12</color>
+    <color name="ink_2">#111419</color>
+    <color name="panel">#15181E</color>
+    <color name="panel_2">#1A1E25</color>
+    <color name="line">#14ECE7DE</color>
+    <color name="line_strong">#57B9955F</color>
+    <color name="gold">#B9955F</color>
+    <color name="gold_2">#D8BF94</color>
+    <color name="paper">#ECE7DE</color>
+    <color name="text">#E4DFD5</color>
+    <color name="muted">#8B929C</color>
+    <color name="danger">#B4553F</color>
+    <color name="ic_launcher_background">#0D0F12</color>
+</resources>

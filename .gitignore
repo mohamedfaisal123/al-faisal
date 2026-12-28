@@ -11,3 +11,14 @@ screenshots
 scripts/local
 .vercel
 .env*
+
+# Android
+android/local.properties
+android/.gradle/
+android/build/
+android/app/build/
+android/.idea/
+*.iml
+*.apk
+*.keystore
+*.jks

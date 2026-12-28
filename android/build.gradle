@@ -1,0 +1,5 @@
+// Top-level build file. Versions are pinned so Android Studio does not have to
+// resolve anything dynamically.
+plugins {
+    id 'com.android.application' version '8.5.2' apply false
+}

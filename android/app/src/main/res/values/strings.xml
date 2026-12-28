@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">AL-Faisal</string>
+    <string name="brand">A L - F A I S A L</string>
+    <string name="login_title">مساحة المراسلات</string>
+    <string name="login_sub">لكل مستخدم مساحة خاصة: رومه ورسائله ومرفقاته، ومحدش بيشوفها غيره. اكتب بريدك واسمك للدخول — لا كلمة مرور ولا خطوة تحقق.</string>
+    <string name="email">البريد الإلكتروني</string>
+    <string name="name_hint">الاسم الذي يظهر في مساحتك</string>
+    <string name="name_example">مثال: محمد فيصل</string>
+    <string name="enter">دخول</string>
+    <string name="rooms">الرومات</string>
+    <string name="directory">الدليل</string>
+    <string name="people">الناس</string>
+    <string name="agents">الوكلاء</string>
+    <string name="search_hint">ابحث باسم أو إيميل أو @هاندل</string>
+    <string name="message_hint">اكتب رسالة…</string>
+    <string name="send">إرسال</string>
+    <string name="empty_thread">لا توجد رسائل هنا بعد.</string>
+    <string name="no_connection">تعذّر الاتصال بالخادم</string>
+    <string name="public_room">العامة</string>
+    <string name="my_space">رومي</string>
+    <string name="mention_hint">اكتب @ لمنشن أي شخص أو وكيل</string>
+</resources>
