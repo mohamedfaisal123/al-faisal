@@ -3,7 +3,8 @@
     android:id="@+id/drawer"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/ink">
+    android:background="@color/ink"
+    android:layoutDirection="rtl">
 
     <!-- content -->
     <LinearLayout
@@ -116,6 +117,7 @@
 
     <!-- drawer -->
     <ScrollView
+        android:id="@+id/directoryPanel"
         android:layout_width="300dp"
         android:layout_height="match_parent"
         android:layout_gravity="end"

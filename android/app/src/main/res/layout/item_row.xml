@@ -21,6 +21,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:ellipsize="end"
+            android:gravity="right"
             android:maxLines="1"
             android:textColor="@color/text"
             android:textSize="13.5sp" />
@@ -31,6 +32,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
             android:ellipsize="end"
+            android:gravity="right"
             android:maxLines="1"
             android:textColor="@color/muted"
             android:textSize="11sp" />
