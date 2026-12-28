@@ -335,7 +335,7 @@ export default function RoomClient({ slug }: { slug: string }) {
           <div className="topbar-text">
             <div className="room-title">{title}</div>
             <div className="room-sub tnum">
-              {members.length} {members.length === 1 ? "عضو" : "أعضاء"} · غرفة خاصة
+              {membersLabel(members.length)} · غرفة خاصة
             </div>
           </div>
 
@@ -388,7 +388,8 @@ export default function RoomClient({ slug }: { slug: string }) {
             <div className="thread-top">
               <span className="seal">مراسلات خاصة</span>
               <span className="thread-hint">
-                اكتب @ لنداء عضو، أو @muse و @instinct لنداء الوكلاء
+                اكتب <span className="ltr">@</span> لنداء عضو، أو <span className="ltr">@muse</span> و{" "}
+                <span className="ltr">@instinct</span> لنداء الوكلاء
               </span>
             </div>
 
@@ -440,7 +441,7 @@ export default function RoomClient({ slug }: { slug: string }) {
 
           {newCount > 0 ? (
             <button type="button" className="new-pill" onClick={() => scrollToBottom(true)}>
-              {newCount} رسالة جديدة ↓
+              {newMessagesLabel(newCount)} ↓
             </button>
           ) : null}
 
@@ -492,6 +493,20 @@ export default function RoomClient({ slug }: { slug: string }) {
       {toast ? <div className="toast">{toast}</div> : null}
     </div>
   );
+}
+
+function membersLabel(count: number): string {
+  if (count === 1) return "عضو واحد";
+  if (count === 2) return "عضوان";
+  if (count <= 10) return `${count} أعضاء`;
+  return `${count} عضوًا`;
+}
+
+function newMessagesLabel(count: number): string {
+  if (count === 1) return "رسالة جديدة";
+  if (count === 2) return "رسالتان جديدتان";
+  if (count <= 10) return `${count} رسائل جديدة`;
+  return `${count} رسالة جديدة`;
 }
 
 function notify(message: MessageWithAttachments, roomTitle: string) {

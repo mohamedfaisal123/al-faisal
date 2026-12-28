@@ -45,7 +45,7 @@ export default function NewRoomForm() {
           type="text"
           required
           maxLength={80}
-          placeholder="مثال: قضايا الشركة — ٢٠٢٦"
+          placeholder="AL-Faisal"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
         />

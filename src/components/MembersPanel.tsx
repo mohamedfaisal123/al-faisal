@@ -56,7 +56,9 @@ export default function MembersPanel({ members, meEmail, myRole, onRemove, busyI
         <span className="avatar agent">M</span>
         <span className="member-meta">
           <span className="member-name">Muse</span>
-          <span className="member-mail">يُستدعى بكتابة @muse</span>
+          <span className="member-mail">
+            يُستدعى بكتابة <span className="ltr">@muse</span>
+          </span>
         </span>
       </div>
 
@@ -64,12 +66,14 @@ export default function MembersPanel({ members, meEmail, myRole, onRemove, busyI
         <span className="avatar agent">I</span>
         <span className="member-meta">
           <span className="member-name">Instinct</span>
-          <span className="member-mail">يُستدعى بكتابة @instinct</span>
+          <span className="member-mail">
+            يُستدعى بكتابة <span className="ltr">@instinct</span>
+          </span>
         </span>
       </div>
 
       <p className="thread-hint" style={{ marginTop: 18 }}>
-        نداء الوكيل يفتح مهمة له، وردّه يظهر في الغرفة بنفس ترتيب الرسائل.
+        نداء الوكيل يفتح له مهمة، وردّه يظهر في الغرفة بين الرسائل.
       </p>
     </div>
   );

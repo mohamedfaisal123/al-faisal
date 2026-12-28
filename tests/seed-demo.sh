@@ -10,7 +10,7 @@ rm -f $A $K $S
 
 login() { curl -s -c "$1" -X POST "$API/api/auth/login" -H 'content-type: application/json' -d "$2" > /dev/null; }
 login "$A" '{"email":"owner@example.com","name":"محمد فيصل"}'
-ROOM=$(curl -s -b "$A" -X POST "$API/api/rooms" -H 'content-type: application/json' -d '{"title":"قضايا الشركة — ٢٠٢٦"}')
+ROOM=$(curl -s -b "$A" -X POST "$API/api/rooms" -H 'content-type: application/json' -d '{"title":"AL-Faisal"}')
 SLUG=$(echo "$ROOM" | jq -r .room.slug)
 
 login "$K" '{"email":"kareem@example.com","name":"كريم منصور"}'

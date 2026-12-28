@@ -41,7 +41,7 @@ export async function POST(req: Request) {
     payload = {};
   }
 
-  const title = String(payload.title || "").trim().slice(0, 80) || "غرفة المراسلات";
+  const title = String(payload.title || "").trim().slice(0, 80) || "AL-Faisal";
   const id = newId();
   const slug = roomSlug();
 

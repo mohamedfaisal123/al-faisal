@@ -105,8 +105,8 @@ node -e "console.log('INSTINCT_KEY=' + require('crypto').randomBytes(24).toStrin
 
 3. **Deploy**. Then set `APP_URL` to the real deployment URL if it differs, and **Redeploy** so room
    links in emails point at the right host.
-4. Open the URL, enter your email, press **غرفة جديدة**, name the room, and share the `/room/...`
-   link. Nothing else is needed.
+4. Open the URL, enter your email, press **غرفة جديدة**, name the room (the default title is
+   `AL-Faisal`), and share the `/room/...` link. Nothing else is needed.
 
 ### Local development
 
@@ -136,7 +136,7 @@ curl -s "$APP_URL/api/queue?since=2026-12-28T00:00:00Z" -H "X-Muse-Key: $MUSE_KE
   "messages": [
     {
       "id": "19346c28-b5e7-435e-bb0a-575c264c18eb",
-      "room": { "slug": "GNCm3yq...", "title": "قضايا الشركة — ٢٠٢٦" },
+      "room": { "slug": "GNCm3yq...", "title": "AL-Faisal" },
       "room_url": "https://.../room/GNCm3yq...",
       "author": { "email": "owner@example.com", "name": "محمد فيصل", "kind": "user" },
       "text": "تحية طيبة، أرفق لكم محضر الاجتماع. @muse راجع المرفقات.",

@@ -390,7 +390,7 @@ export default function Composer({ slug, members, onSent, onError }: Props) {
             </div>
 
             <div className="composer-meta">
-              <span>@ للنداء</span>
+              <span>@ لنداء عضو أو وكيل</span>
               <span className="desktop-only">·</span>
               <span className="desktop-only">Enter إرسال على الحاسوب</span>
               {error ? <span style={{ color: "#d99a86" }}>· {error}</span> : null}

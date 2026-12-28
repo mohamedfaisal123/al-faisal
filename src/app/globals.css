@@ -569,6 +569,14 @@ a {
   border-radius: var(--radius);
   padding: 0 4px;
   font-weight: 500;
+  /* keeps @handle in Latin order inside RTL text, and Arabic names in RTL */
+  unicode-bidi: isolate;
+}
+
+.ltr {
+  direction: ltr;
+  unicode-bidi: isolate;
+  white-space: nowrap;
 }
 
 .badge {
@@ -838,12 +846,20 @@ a {
 .mention-item .handle {
   color: var(--gold-2);
   font-weight: 500;
+  direction: ltr;
+  unicode-bidi: isolate;
+  white-space: nowrap;
+  flex: 0 0 auto;
 }
 
 .mention-item .who {
   margin-inline-start: auto;
   font-size: 11px;
   color: var(--muted);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .pending-list {
