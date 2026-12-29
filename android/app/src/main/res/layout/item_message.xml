@@ -18,7 +18,9 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
+            android:ellipsize="end"
             android:fontFamily="@font/plex_semibold"
+            android:maxLines="1"
             android:textColor="@color/paper"
             android:textSize="13sp" />
 
@@ -37,19 +39,7 @@
             android:layout_height="wrap_content"
             android:textColor="@color/muted"
             android:textSize="10sp" />
-    
-    <TextView
-        android:id="@+id/attachments"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
-        android:background="@drawable/bg_input"
-        android:gravity="right"
-        android:padding="8dp"
-        android:textColor="@color/gold_2"
-        android:textSize="12sp"
-        android:visibility="gone" />
-</LinearLayout>
+    </LinearLayout>
 
     <TextView
         android:id="@+id/body"
@@ -66,10 +56,16 @@
         android:id="@+id/attachments"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
+        android:layout_marginTop="8dp"
         android:background="@drawable/bg_input"
+        android:ellipsize="end"
         android:gravity="right"
-        android:padding="8dp"
+        android:lineSpacingExtra="3dp"
+        android:maxLines="5"
+        android:paddingStart="10dp"
+        android:paddingEnd="10dp"
+        android:paddingTop="8dp"
+        android:paddingBottom="8dp"
         android:textColor="@color/gold_2"
         android:textSize="12sp"
         android:visibility="gone" />

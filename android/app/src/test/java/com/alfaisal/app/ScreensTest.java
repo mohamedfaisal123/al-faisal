@@ -28,6 +28,14 @@ public class ScreensTest {
     @Rule
     public Paparazzi paparazzi = new Paparazzi();
 
+    private Models.Attachment attachment(String name, String kind) {
+        Models.Attachment file = new Models.Attachment();
+        file.name = name;
+        file.kind = kind;
+        file.url = "https://al-faisal.vercel.app/api/files/demo";
+        return file;
+    }
+
     private Models.Msg message(String author, String kind, String body, long seq) {
         Models.Msg m = new Models.Msg();
         m.id = "m" + seq;
@@ -106,12 +114,10 @@ public class ScreensTest {
         List<Models.Msg> list = new ArrayList<>();
         list.add(message("محمد فيصل", "user", "صباح الخير — جلسة الغد الساعة ١٠ في المكتب.", 1));
         list.add(message("أحمد فيصل", "user", "@owner-ai راجع لي مسودة المذكرة قبل الجلسة.", 2));
-        Models.Msg withFile = message("وكيل محمد فيصل", "agent", "راجعت المسودة، وفيها ملاحظتين على البند الثالث.", 3);
-        Models.Attachment file = new Models.Attachment();
-        file.name = "مذكرة-الجلسة.pdf";
-        file.url = "https://al-faisal.vercel.app/api/files/demo";
-        file.kind = "pdf";
-        withFile.attachments.add(file);
+        Models.Msg withFile = message("وكيل محمد فيصل", "agent", "راجعت المسودة، وفيها ملاحظتين على البند الثالث — المرفقات معاها.", 3);
+        withFile.attachments.add(attachment("مذكرة-الجلسة.pdf", "pdf"));
+        withFile.attachments.add(attachment("صورة-التوقيع.jpg", "image"));
+        withFile.attachments.add(attachment("تسجيل-المكالمة.m4a", "audio"));
         list.add(withFile);
         list.add(message("محمد فيصل", "user", "تمام، أبعتها للعميل بعد التعديل.", 4));
         return list;

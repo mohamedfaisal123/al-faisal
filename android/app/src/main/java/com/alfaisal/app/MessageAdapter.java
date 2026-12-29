@@ -74,9 +74,11 @@ public class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Holder> 
             StringBuilder names = new StringBuilder();
             for (Models.Attachment attachment : message.attachments) {
                 if (names.length() > 0) {
-                    names.append("  ·  ");
+                    names.append("\n");
                 }
-                names.append("مرفق: ").append(attachment.name);
+                // Isolate the file name so the Latin extension stays attached to it
+                // instead of jumping to the other end of the line.
+                names.append("مرفق: \u2066").append(attachment.name).append("\u2069");
             }
             holder.attachments.setText(names.toString());
             holder.attachments.setVisibility(View.VISIBLE);
