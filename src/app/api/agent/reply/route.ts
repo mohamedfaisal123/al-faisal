@@ -1,4 +1,5 @@
 import { keyAgent } from "@/lib/agent-keys";
+import { signAttachments } from "@/lib/storage";
 import {
   attachmentFromBridge,
   createMessage,
@@ -73,11 +74,13 @@ export async function POST(req: Request) {
     attachments: attachments as any,
   });
 
+  const [signedMessage] = await signAttachments([message]);
+
   return Response.json({
     ok: true,
     room_id: room.id,
     room_type: room.type,
     agent: { id: agent.id, handle: agent.handle },
-    message,
+    message: signedMessage,
   });
 }

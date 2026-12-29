@@ -12,7 +12,7 @@ export type UploadedFile = {
 
 type SignResponse =
   | { mode: "proxy"; key: string }
-  | { mode: "direct"; key: string; uploadUrl: string; publicUrl: string };
+  | { mode: "direct"; key: string; uploadUrl: string };
 
 function xhrRequest(
   url: string,
@@ -68,7 +68,9 @@ export async function uploadFile(
     if (result.status < 200 || result.status >= 300) {
       throw new Error(`فشل رفع الملف (${result.status})`);
     }
-    return { name, url: sign.publicUrl, mime, size: file.size, kind: kindOf(mime, name) };
+    // The object key is what we store; the server signs a short-lived read URL
+    // for it once it has checked the reader is a member of the room.
+    return { name, url: sign.key, mime, size: file.size, kind: kindOf(mime, name) };
   }
 
   const form = new FormData();

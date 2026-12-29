@@ -1,5 +1,6 @@
 import { keyAgent } from "@/lib/agent-keys";
 import { agentQueue } from "@/lib/space";
+import { signAttachments } from "@/lib/storage";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -22,6 +23,7 @@ export async function GET(req: Request) {
   }
 
   const items = await agentQueue(agent.id, since);
+  await signAttachments(items.map((item) => item.message));
   const base = (process.env.APP_URL || "").replace(/\/+$/, "");
 
   return Response.json({

@@ -8,7 +8,11 @@ const bucket = () => (process.env.SUPABASE_BUCKET || "al-faisal").trim();
 
 let bucketReady = false;
 
-/** Creates the storage bucket on first use so setup needs one less manual step. */
+/**
+ * The bucket is private. Every read goes through a short-lived signed URL that
+ * the server mints only after it has checked that the caller is a member of the
+ * room the file belongs to.
+ */
 async function ensureBucket(): Promise<void> {
   if (bucketReady) return;
   const res = await fetch(`${supabaseUrl()}/storage/v1/bucket`, {
@@ -17,7 +21,7 @@ async function ensureBucket(): Promise<void> {
       authorization: `Bearer ${supabaseKey()}`,
       "content-type": "application/json",
     },
-    body: JSON.stringify({ id: bucket(), name: bucket(), public: true }),
+    body: JSON.stringify({ id: bucket(), name: bucket(), public: false }),
   });
   if (!res.ok) {
     const detail = await res.text().catch(() => "");
@@ -26,6 +30,15 @@ async function ensureBucket(): Promise<void> {
       throw new Error(`Supabase bucket check failed (${res.status}): ${detail.slice(0, 200)}`);
     }
   }
+  // An older deployment may have created it public; make it private again.
+  await fetch(`${supabaseUrl()}/storage/v1/bucket/${bucket()}`, {
+    method: "PUT",
+    headers: {
+      authorization: `Bearer ${supabaseKey()}`,
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({ public: false }),
+  }).catch(() => undefined);
   bucketReady = true;
 }
 
@@ -53,11 +66,73 @@ export function objectKey(name: string): string {
   return `${stamp}-${rand}-${safeName(name)}`;
 }
 
-function publicUrlFor(key: string): string {
-  return `${supabaseUrl()}/storage/v1/object/public/${bucket()}/${encodeURIComponent(key)}`;
+/** Pulls the object key out of anything we may have stored: a bare key, an old
+ * public URL, or a signed URL. */
+export function objectKeyFromUrl(value: string): string | null {
+  const raw = (value || "").trim();
+  if (!raw) return null;
+  if (!/^https?:\/\//i.test(raw) && !raw.startsWith("/")) return raw;
+  const match = raw.match(/\/object\/(?:public|sign|authenticated)\/([^/]+)\/([^?#]+)/);
+  if (match) return decodeURIComponent(match[2]);
+  return null;
 }
 
-/** Uploads bytes and returns the URL the browser will use. */
+const signedCache = new Map<string, { url: string; expiresAt: number }>();
+
+/** A short-lived read URL for one object. Cached in memory for most of its life. */
+export async function signedUrlFor(key: string, expiresIn = 3600): Promise<string> {
+  if (storageMode() === "local") return `/api/files/${encodeURIComponent(key)}`;
+  const cached = signedCache.get(key);
+  if (cached && cached.expiresAt > Date.now()) return cached.url;
+
+  await ensureBucket();
+  const res = await fetch(
+    `${supabaseUrl()}/storage/v1/object/sign/${bucket()}/${encodeURIComponent(key)}`,
+    {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${supabaseKey()}`,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ expiresIn }),
+    }
+  );
+  if (!res.ok) {
+    const detail = await res.text().catch(() => "");
+    throw new Error(`Supabase sign failed (${res.status}): ${detail.slice(0, 200)}`);
+  }
+  const json: any = await res.json();
+  const relative: string = json.signedURL || json.signedUrl || "";
+  const url = relative.startsWith("http")
+    ? relative
+    : `${supabaseUrl()}/storage/v1${relative.startsWith("/") ? "" : "/"}${relative}`;
+  // Refresh a little before the real expiry so a page never gets a dead link.
+  signedCache.set(key, { url, expiresAt: Date.now() + Math.max(60, expiresIn - 300) * 1000 });
+  return url;
+}
+
+/** Rewrites every attachment URL in a batch of messages to a signed URL. */
+export async function signAttachments<T extends { attachments: { url: string }[] }>(
+  messages: T[]
+): Promise<T[]> {
+  if (storageMode() === "local") return messages;
+  await Promise.all(
+    messages.map(async (message) => {
+      for (const attachment of message.attachments || []) {
+        const key = objectKeyFromUrl(attachment.url);
+        if (!key) continue;
+        try {
+          attachment.url = await signedUrlFor(key);
+        } catch {
+          // Leave the stored value; the UI shows a broken link rather than crashing.
+        }
+      }
+    })
+  );
+  return messages;
+}
+
+/** Uploads bytes and returns the object key (reads are signed on the way out). */
 export async function putObject(
   key: string,
   mime: string,
@@ -72,7 +147,7 @@ export async function putObject(
         headers: {
           authorization: `Bearer ${supabaseKey()}`,
           "content-type": mime || "application/octet-stream",
-          "cache-control": "public, max-age=31536000",
+          "cache-control": "private, max-age=0, no-store",
           "x-upsert": "true",
         },
         body: new Uint8Array(data),
@@ -82,7 +157,7 @@ export async function putObject(
       const detail = await res.text().catch(() => "");
       throw new Error(`Supabase storage upload failed (${res.status}): ${detail.slice(0, 300)}`);
     }
-    return { url: publicUrlFor(key), key };
+    return { url: key, key };
   }
 
   const dir = localDir();
@@ -98,7 +173,7 @@ export async function putObject(
  */
 export async function signedUploadTarget(
   key: string
-): Promise<{ mode: "direct"; uploadUrl: string; publicUrl: string } | { mode: "proxy" }> {
+): Promise<{ mode: "direct"; uploadUrl: string; key: string } | { mode: "proxy" }> {
   if (storageMode() !== "supabase") return { mode: "proxy" };
   await ensureBucket();
   const res = await fetch(
@@ -121,7 +196,7 @@ export async function signedUploadTarget(
   const uploadUrl = relative.startsWith("http")
     ? relative
     : `${supabaseUrl()}/storage/v1${relative.startsWith("/") ? "" : "/"}${relative}`;
-  return { mode: "direct", uploadUrl, publicUrl: publicUrlFor(key) };
+  return { mode: "direct", uploadUrl, key };
 }
 
 const MIME_BY_EXT: Record<string, string> = {

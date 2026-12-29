@@ -1,6 +1,8 @@
 package com.alfaisal.app;
 
+import android.content.Intent;
 import android.graphics.Color;
+import android.net.Uri;
 import android.text.Spannable;
 import android.text.SpannableString;
 import android.text.style.ForegroundColorSpan;
@@ -62,6 +64,34 @@ public class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Holder> 
         holder.time.setText(shortTime(message.createdAt));
         holder.badge.setText("agent".equals(message.authorKind) ? "وكيل" : "");
         holder.body.setText(withMentions(message.body));
+
+        // Attachments arrive as short-lived signed links; opening one hands the
+        // URL to the browser, which is where the signature is checked.
+        if (message.attachments.isEmpty()) {
+            holder.attachments.setVisibility(View.GONE);
+            holder.attachments.setOnClickListener(null);
+        } else {
+            StringBuilder names = new StringBuilder();
+            for (Models.Attachment attachment : message.attachments) {
+                if (names.length() > 0) {
+                    names.append("  ·  ");
+                }
+                names.append("مرفق: ").append(attachment.name);
+            }
+            holder.attachments.setText(names.toString());
+            holder.attachments.setVisibility(View.VISIBLE);
+            final String url = message.attachments.get(0).url;
+            holder.attachments.setOnClickListener(v -> {
+                if (url == null || url.isEmpty()) {
+                    return;
+                }
+                try {
+                    v.getContext().startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+                } catch (Exception ignored) {
+                    // no browser installed
+                }
+            });
+        }
     }
 
     @Override
@@ -93,6 +123,7 @@ public class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Holder> 
         final TextView time;
         final TextView badge;
         final TextView body;
+        final TextView attachments;
 
         Holder(@NonNull View itemView) {
             super(itemView);
@@ -100,6 +131,7 @@ public class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Holder> 
             time = itemView.findViewById(R.id.time);
             badge = itemView.findViewById(R.id.badge);
             body = itemView.findViewById(R.id.body);
+            attachments = itemView.findViewById(R.id.attachments);
         }
     }
 }

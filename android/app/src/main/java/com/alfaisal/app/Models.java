@@ -59,6 +59,12 @@ public final class Models {
         }
     }
 
+    public static class Attachment {
+        public String name = "";
+        public String url = "";
+        public String kind = "file";
+    }
+
     public static class Msg {
         public String id = "";
         public long seq = 0;
@@ -68,6 +74,7 @@ public final class Models {
         public String body = "";
         public String createdAt = "";
         public List<String> mentioned = new ArrayList<>();
+        public List<Attachment> attachments = new ArrayList<>();
 
         public static Msg from(JSONObject o) {
             Msg m = new Msg();
@@ -80,6 +87,20 @@ public final class Models {
                 m.authorName = author.optString("name", "");
                 m.authorId = author.optString("id", "");
                 m.authorKind = author.optString("kind", "user");
+            }
+            JSONArray files = o.optJSONArray("attachments");
+            if (files != null) {
+                for (int i = 0; i < files.length(); i++) {
+                    JSONObject file = files.optJSONObject(i);
+                    if (file == null) {
+                        continue;
+                    }
+                    Attachment attachment = new Attachment();
+                    attachment.name = file.optString("name", "ملف");
+                    attachment.url = file.optString("url", "");
+                    attachment.kind = file.optString("kind", "file");
+                    m.attachments.add(attachment);
+                }
             }
             JSONArray mentioned = o.optJSONArray("mentioned");
             if (mentioned != null) {

@@ -1,6 +1,7 @@
 import { currentUser } from "@/lib/auth";
 import { agentByOwner } from "@/lib/agents";
 import { createMessage, getRoom, isMember, loadMessages, publicRoom } from "@/lib/space";
+import { signAttachments } from "@/lib/storage";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -29,9 +30,11 @@ export async function GET(req: Request) {
     limit,
   });
 
+  const signed = await signAttachments(messages);
+
   return Response.json({
     room: { id: room.id, type: room.type, title: room.title },
-    messages,
+    messages: signed,
     hasMore: messages.length >= Math.min(Math.max(limit || 30, 1), 100),
     lastSeq: messages.length ? messages[messages.length - 1].seq : null,
   });
@@ -83,8 +86,10 @@ export async function POST(req: Request) {
     .map((ref) => ref.slice(2))
     .filter((id) => id !== agent?.id);
 
+  const [signedMessage] = await signAttachments([message]);
+
   return Response.json({
-    message,
+    message: signedMessage,
     room_id: room.id,
     room_type: room.type,
     notified: { people, agents },

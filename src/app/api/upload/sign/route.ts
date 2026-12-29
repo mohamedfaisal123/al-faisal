@@ -28,7 +28,6 @@ export async function POST(req: Request) {
       mode: "direct",
       key,
       uploadUrl: target.uploadUrl,
-      publicUrl: target.publicUrl,
     });
   } catch (err: any) {
     return Response.json({ error: String(err?.message || err) }, { status: 502 });
