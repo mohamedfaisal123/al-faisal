@@ -407,7 +407,7 @@ export default function Composer({ roomId, onSent, onError, directory }: Props) 
           type="file"
           multiple
           hidden
-          accept="image/*,video/*,audio/*,application/pdf,.pdf"
+          accept="image/*,video/*,audio/*,application/pdf,.pdf,.glb,.gltf,.tscn,.tres,.gd,.gdshader,.json,.zip,.txt,.md"
           onChange={(event) => void handleFiles(event.target.files)}
         />
       </div>

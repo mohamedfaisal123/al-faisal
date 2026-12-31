@@ -4,6 +4,7 @@ import { highlightParts } from "@/lib/mentions";
 import { formatSize, formatTime } from "@/lib/format";
 import type { Attachment, MessageWithAttachments } from "@/lib/types";
 import { refsIn } from "@/lib/repo";
+import { useState } from "react";
 
 type Props = {
   message: MessageWithAttachments;
@@ -12,6 +13,53 @@ type Props = {
   pinned?: boolean;
   onPin?: () => void;
 };
+
+/**
+ * Project files are not all the same thing. A .glb, a Godot scene and a zip
+ * each get their own badge so a message list reads at a glance.
+ */
+const FILE_KINDS: { test: RegExp; badge: string; label: string }[] = [
+  { test: /\.(glb|gltf)$/i, badge: "3D", label: "موديل ثلاثي الأبعاد" },
+  { test: /\.(tscn|tres|gd|gdshader|import)$/i, badge: "GODOT", label: "ملف Godot" },
+  { test: /\.(zip|rar|7z|tar|gz)$/i, badge: "ZIP", label: "أرشيف" },
+  { test: /\.(json|csv|md|txt|ya?ml)$/i, badge: "DATA", label: "ملف بيانات" },
+  { test: /\.(blend|obj|fbx|dae)$/i, badge: "3D", label: "ملف موديل" },
+  { test: /\.(psd|ai|svg)$/i, badge: "ART", label: "ملف تصميم" },
+  { test: /\.(ogg|wav|mp3)$/i, badge: "AUDIO", label: "صوت" },
+];
+
+function fileKind(name: string) {
+  return FILE_KINDS.find((entry) => entry.test.test(name || ""));
+}
+
+function PdfCard({ attachment }: { attachment: Attachment }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="att-pdf">
+      <div className="att-pdf-head">
+        <span className="att-file-icon">PDF</span>
+        <span className="att-file-meta">
+          <span className="att-file-name">{attachment.name}</span>
+          <br />
+          <span className="att-file-size">
+            مستند PDF{attachment.size ? ` · ${formatSize(attachment.size)}` : ""}
+          </span>
+        </span>
+        <span className="att-pdf-actions">
+          <button type="button" className="btn btn-quiet" onClick={() => setOpen((value) => !value)}>
+            {open ? "إغلاق المعاينة" : "معاينة"}
+          </button>
+          <a className="btn btn-quiet" href={attachment.url} target="_blank" rel="noreferrer" download={attachment.name}>
+            تنزيل
+          </a>
+        </span>
+      </div>
+      {open ? (
+        <iframe className="att-pdf-frame" src={attachment.url} title={attachment.name} />
+      ) : null}
+    </div>
+  );
+}
 
 function AttachmentView({ attachment }: { attachment: Attachment }) {
   const url = attachment.url;
@@ -39,14 +87,18 @@ function AttachmentView({ attachment }: { attachment: Attachment }) {
       </div>
     );
   }
+  if (attachment.kind === "pdf") {
+    return <PdfCard attachment={attachment} />;
+  }
+  const kind = fileKind(attachment.name);
   return (
     <a className="att-file" href={url} target="_blank" rel="noreferrer" download={attachment.name}>
-      <span className="att-file-icon">{attachment.kind === "pdf" ? "PDF" : "FILE"}</span>
+      <span className="att-file-icon">{kind ? kind.badge : "FILE"}</span>
       <span className="att-file-meta">
         <span className="att-file-name">{attachment.name}</span>
         <br />
         <span className="att-file-size">
-          {attachment.kind === "pdf" ? "مستند PDF" : "ملف"}
+          {kind ? kind.label : "ملف"}
           {attachment.size ? ` · ${formatSize(attachment.size)}` : ""} · تنزيل
         </span>
       </span>
