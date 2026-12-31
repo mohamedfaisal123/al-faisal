@@ -11,11 +11,19 @@ export type Room = {
   id: string;
   type: RoomType;
   title: string;
+  description: string;
+  slug: string | null;
+  position: number;
   ownerId: string | null;
   createdAt: string;
 };
 
-export type RoomView = Room & { peer: Peer | null; members: Peer[] };
+export type RoomView = Room & {
+  peer: Peer | null;
+  members: Peer[];
+  unread?: number;
+  pinnedCount?: number;
+};
 
 const MESSAGE_SELECT = `
   SELECT m.seq, m.id, m.body, m.reply_to, m.mentioned, m.created_at,
@@ -60,6 +68,9 @@ export function mapRoom(row: any): Room {
     id: row.id,
     type,
     title: row.title,
+    description: row.description || "",
+    slug: row.slug || null,
+    position: Number(row.position || 0),
     ownerId: row.owner_id || null,
     createdAt: new Date(row.created_at).toISOString(),
   };
@@ -172,7 +183,8 @@ export async function listRooms(user: User): Promise<RoomView[]> {
     `SELECT r.* FROM rooms r
       ${admin ? "" : "JOIN room_members m ON m.room_id = r.id AND m.member_kind = 'user' AND m.member_id = $1"}
       WHERE r.type IN ('public', 'space', 'dm', 'agent_dm')
-      ORDER BY CASE r.type WHEN 'public' THEN 0 WHEN 'space' THEN 1 ELSE 2 END, r.created_at`,
+      ORDER BY CASE r.type WHEN 'public' THEN 0 WHEN 'space' THEN 1 ELSE 2 END,
+               r.position, r.created_at`,
     admin ? [] : [user.id]
   );
   const views: RoomView[] = [];

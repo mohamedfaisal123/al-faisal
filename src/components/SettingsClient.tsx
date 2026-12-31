@@ -111,7 +111,7 @@ export default function SettingsClient({ user, initialKeys }: Props) {
             </svg>
           </Link>
           <span className="brand" aria-hidden>
-            AL-FAISAL
+            شبشب ماما
           </span>
           <div className="topbar-text">
             <div className="room-title">الإعدادات</div>

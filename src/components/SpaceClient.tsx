@@ -26,21 +26,21 @@ function merge(base: MessageWithAttachments[], extra: MessageWithAttachments[]) 
 }
 
 function roomName(room: RoomItem): string {
-  if (room.type === "public") return "العامة";
+  if (room.type === "public") return room.title || "العامة";
   if (room.type === "space") return "رومي";
   return room.peer?.name || "خاصة";
 }
 
 function roomKindLabel(room: RoomItem): string {
-  if (room.type === "public") return "للجميع";
-  if (room.type === "space") return "أنا ووكيلي";
+  if (room.type === "public") return "موضوع";
+  if (room.type === "space") return "خاصة";
   if (room.type === "dm") return "خاصة";
   return "مع وكيل";
 }
 
 function roomHeading(room: RoomItem | null): string {
   if (!room) return "مساحتك";
-  if (room.type === "public") return "الروم العامة";
+  if (room.type === "public") return room.title || "الروم العامة";
   if (room.type === "space") return "رومك الخاصة";
   if (room.type === "dm") return `خاصة · ${room.peer?.name || ""}`;
   return `خاصة · ${room.peer?.name || ""}`;
@@ -48,7 +48,7 @@ function roomHeading(room: RoomItem | null): string {
 
 function roomHint(room: RoomItem | null): string {
   if (!room) return "";
-  if (room.type === "public") return "كل الأعضاء بيشوفوا الرسائل. المنشن بيوصل لصاحبه بس.";
+  if (room.type === "public") return room.description || "كل الأعضاء بيشوفوا الرسائل. المنشن بيوصل لصاحبه بس.";
   if (room.type === "space") return "أنت ووكيلك فقط. محدش بيشوفها.";
   if (room.type === "dm") return "بينك وبين الشخص ده فقط.";
   return "أنت ووكيل الطرف الآخر — وصاحب الوكيل بيشوف الرسائل.";
@@ -72,6 +72,11 @@ export default function SpaceClient({ user }: { user: User }) {
   const [agents, setAgents] = useState<DirectoryAgent[]>([]);
   const [dirQuery, setDirQuery] = useState("");
   const [opening, setOpening] = useState("");
+  const [pins, setPins] = useState<{ id: string; body: string; authorName: string; createdAt: string }[]>([]);
+  const [pinnedIds, setPinnedIds] = useState<Record<string, boolean>>({});
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [hits, setHits] = useState<{ id: string; roomId: string; roomTitle: string; body: string; authorName: string; createdAt: string }[]>([]);
 
   const lastSeq = useRef(0);
   const loadingOlderRef = useRef(false);
@@ -146,6 +151,45 @@ export default function SpaceClient({ user }: { user: User }) {
       alive = false;
     };
   }, [loadRooms, loadDirectory]);
+
+  const loadPins = useCallback(async (roomId: string) => {
+    const res = await fetch(`/api/pins?room=${roomId}`, { cache: "no-store" });
+    if (!res.ok) {
+      setPins([]);
+      return;
+    }
+    const data = await res.json();
+    const list = (data.pins || []) as { id: string; body: string; authorName: string; createdAt: string }[];
+    setPins(list);
+    setPinnedIds(Object.fromEntries(list.map((pin) => [pin.id, true])));
+  }, []);
+
+  async function togglePin(messageId: string) {
+    const pinned = !pinnedIds[messageId];
+    const res = await fetch("/api/pins", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ messageId, pinned }),
+    });
+    if (!res.ok) {
+      showToast("تعذّر تثبيت الرسالة");
+      return;
+    }
+    await loadPins(activeId);
+    setRooms((current) =>
+      current.map((room) =>
+        room.id === activeId
+          ? { ...room, pinnedCount: Math.max(0, (room.pinnedCount || 0) + (pinned ? 1 : -1)) }
+          : room
+      )
+    );
+    showToast(pinned ? "اتثبتت فوق الروم" : "اتشالت من المثبت");
+  }
+
+  useEffect(() => {
+    if (!activeId) return;
+    void loadPins(activeId);
+  }, [activeId, loadPins]);
 
   useEffect(() => {
     if (!activeId) return;
@@ -312,6 +356,22 @@ export default function SpaceClient({ user }: { user: User }) {
     showToast(permission === "granted" ? "تم تفعيل الإشعارات" : "لم يتم تفعيل الإشعارات");
   }
 
+  useEffect(() => {
+    if (!searchOpen) return;
+    const term = searchTerm.trim();
+    if (term.length < 2) {
+      setHits([]);
+      return;
+    }
+    const id = window.setTimeout(async () => {
+      const res = await fetch(`/api/search?q=${encodeURIComponent(term)}`, { cache: "no-store" });
+      if (!res.ok) return;
+      const data = await res.json();
+      setHits(data.hits || []);
+    }, 250);
+    return () => window.clearTimeout(id);
+  }, [searchTerm, searchOpen]);
+
   async function logout() {
     await fetch("/api/auth/logout", { method: "POST" });
     router.replace("/");
@@ -333,9 +393,14 @@ export default function SpaceClient({ user }: { user: User }) {
         >
           <span className="room-tab-name">
             {roomName(room)}
-            <span className="room-tab-kind">{roomKindLabel(room)}</span>
+            {room.type === "public" ? <span className="room-tab-kind">{roomKindLabel(room)}</span> : null}
+            {room.description ? <span className="room-tab-desc">{room.description}</span> : null}
           </span>
-          <span className="room-tab-count tnum">{room.messageCount}</span>
+          {(room.unread || 0) > 0 ? (
+            <span className="room-tab-unread tnum">{room.unread}</span>
+          ) : (
+            <span className="room-tab-count tnum">{room.messageCount}</span>
+          )}
         </button>
       ))}
 
@@ -411,12 +476,13 @@ export default function SpaceClient({ user }: { user: User }) {
             </svg>
           </button>
           <span className="brand" aria-hidden>
-            AL-FAISAL
+            شبشب ماما
           </span>
           <div className="topbar-text">
             <div className="room-title">{roomHeading(activeRoom)}</div>
             <div className="room-sub">
-              {activeRoom?.type === "public" ? "روم عامة" : "روم خاصة"} · {user.name}
+              {activeRoom?.type === "public" ? activeRoom.description || "روم الفريق" : "روم خاصة"} ·{" "}
+              {user.name}
             </div>
           </div>
 
@@ -432,6 +498,18 @@ export default function SpaceClient({ user }: { user: User }) {
               <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
                 <path d="M18 8a6 6 0 1 0-12 0c0 6-2 7-2 7h16s-2-1-2-7" />
                 <path d="M10.3 20a2 2 0 0 0 3.4 0" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              className="icon-btn"
+              onClick={() => setSearchOpen((open) => !open)}
+              title="بحث في الرسائل"
+              aria-label="بحث في الرسائل"
+            >
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6">
+                <circle cx="11" cy="11" r="6.5" />
+                <path d="M16 16l4.5 4.5" />
               </svg>
             </button>
             {user.role === "admin" ? (
@@ -461,12 +539,34 @@ export default function SpaceClient({ user }: { user: User }) {
           <div className="thread">
             <div className="thread-top">
               <span className="seal">
-                {activeRoom?.type === "public" ? "مراسلات عامة" : "مراسلات خاصة"}
+                {activeRoom?.type === "public" ? activeRoom.title || "روم الفريق" : "مراسلات خاصة"}
               </span>
               <span className="thread-hint">
                 اكتب <span className="ltr">@</span> لمنشن أي شخص أو وكيل — {roomHint(activeRoom)}
               </span>
             </div>
+
+            {pins.length ? (
+              <div className="pin-bar">
+                <span className="pin-bar-head">مثبت</span>
+                <div className="pin-list">
+                  {pins.slice(0, 4).map((pin) => (
+                    <div className="pin-item" key={pin.id}>
+                      <span className="pin-text">{pin.body || "(بدون نص)"}</span>
+                      <button
+                        type="button"
+                        className="pin-x"
+                        onClick={() => void togglePin(pin.id)}
+                        title="شيل التثبيت"
+                        aria-label="شيل التثبيت"
+                      >
+                        ×
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : null}
 
             <div ref={sentinelRef} aria-hidden style={{ height: 1 }} />
 
@@ -509,6 +609,8 @@ export default function SpaceClient({ user }: { user: User }) {
                     message={message}
                     ownerName={user.name}
                     replySource={message.replyTo ? replyMap.get(message.replyTo) || null : null}
+                    pinned={Boolean(pinnedIds[message.id])}
+                    onPin={() => void togglePin(message.id)}
                   />
                 </div>
               );
@@ -551,7 +653,7 @@ export default function SpaceClient({ user }: { user: User }) {
           <div className="drawer-scrim" onClick={() => setDrawer(false)} />
           <div className="drawer" role="dialog" aria-label="الرومات والدليل">
             <div className="drawer-head">
-              <span className="brand">AL-FAISAL</span>
+              <span className="brand">شبشب ماما</span>
               <button type="button" className="btn btn-quiet" onClick={() => setDrawer(false)}>
                 إغلاق
               </button>
@@ -564,6 +666,48 @@ export default function SpaceClient({ user }: { user: User }) {
             </button>
           </div>
         </>
+      ) : null}
+
+      {searchOpen ? (
+        <div className="search-overlay" role="dialog" aria-label="بحث في الرسائل">
+          <div className="search-box">
+            <input
+              className="search-input"
+              autoFocus
+              value={searchTerm}
+              onChange={(event) => setSearchTerm(event.target.value)}
+              placeholder="ابحث في كل الرسايل اللي بتشوفها…"
+            />
+            <button type="button" className="btn btn-quiet" onClick={() => setSearchOpen(false)}>
+              إغلاق
+            </button>
+          </div>
+          <div className="search-results">
+            {searchTerm.trim().length < 2 ? (
+              <p className="rooms-note">اكتب حرفين على الأقل.</p>
+            ) : hits.length === 0 ? (
+              <p className="rooms-note">مفيش نتايج.</p>
+            ) : (
+              hits.map((hit) => (
+                <button
+                  key={hit.id}
+                  type="button"
+                  className="search-hit"
+                  onClick={() => {
+                    setActiveId(hit.roomId);
+                    setSearchOpen(false);
+                  }}
+                >
+                  <span className="search-hit-room">{hit.roomTitle}</span>
+                  <span className="search-hit-body">{hit.body}</span>
+                  <span className="search-hit-meta">
+                    {hit.authorName} · {new Date(hit.createdAt).toLocaleString("ar-EG-u-nu-latn")}
+                  </span>
+                </button>
+              ))
+            )}
+          </div>
+        </div>
       ) : null}
 
       {toast ? <div className="toast">{toast}</div> : null}

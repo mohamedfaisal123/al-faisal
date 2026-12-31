@@ -148,7 +148,7 @@ export default function AdminClient({ meName }: { meName: string }) {
             </svg>
           </Link>
           <span className="brand" aria-hidden>
-            AL-FAISAL
+            شبشب ماما
           </span>
           <div className="topbar-text">
             <div className="room-title">إدارة الفريق</div>

@@ -14,18 +14,43 @@ export async function GET() {
   await spaceRoom(user);
   const rooms = await listRooms(user);
 
+  const ids = rooms.map((r) => r.id);
   const counts = await q(
     `SELECT room_id, count(*)::int AS n FROM messages
       WHERE room_id = ANY($1::text[]) GROUP BY room_id`,
-    [rooms.map((r) => r.id)]
+    [ids]
   );
   const byRoom = new Map<string, number>();
   for (const row of counts as any[]) byRoom.set(row.room_id, Number(row.n));
+
+  // Unread is "written by someone else since I last opened the room".
+  const unreadRows = await q(
+    `SELECT m.room_id, count(*)::int AS n
+       FROM messages m
+       JOIN room_members rm
+         ON rm.room_id = m.room_id AND rm.member_kind = 'user' AND rm.member_id = $2
+      WHERE m.room_id = ANY($1::text[])
+        AND m.seq > rm.last_read_seq
+        AND m.author_id IS DISTINCT FROM $2
+      GROUP BY m.room_id`,
+    [ids, user.id]
+  );
+  const unreadBy = new Map<string, number>();
+  for (const row of unreadRows as any[]) unreadBy.set(row.room_id, Number(row.n));
+
+  const pinRows = await q(
+    `SELECT room_id, count(*)::int AS n FROM room_pins WHERE room_id = ANY($1::text[]) GROUP BY room_id`,
+    [ids]
+  );
+  const pinsBy = new Map<string, number>();
+  for (const row of pinRows as any[]) pinsBy.set(row.room_id, Number(row.n));
 
   return Response.json({
     rooms: rooms.map((room) => ({
       ...room,
       messageCount: byRoom.get(room.id) || 0,
+      unread: unreadBy.get(room.id) || 0,
+      pinnedCount: pinsBy.get(room.id) || 0,
     })),
   });
 }

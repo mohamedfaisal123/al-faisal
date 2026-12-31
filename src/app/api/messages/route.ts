@@ -1,4 +1,5 @@
 import { currentUser } from "@/lib/auth";
+import { q } from "@/lib/db";
 import { agentByOwner } from "@/lib/agents";
 import { canSee, createMessage, getRoom, loadMessages, publicRoom } from "@/lib/space";
 import { signAttachments } from "@/lib/storage";
@@ -33,8 +34,19 @@ export async function GET(req: Request) {
 
   const signed = await signAttachments(messages);
 
+  // Opening a room reads it: remember where this account stopped so the unread
+  // counter starts from here next time.
+  const newest = messages.reduce((max, m) => Math.max(max, m.seq), 0);
+  if (newest > 0) {
+    await q(
+      `UPDATE room_members SET last_read_seq = GREATEST(last_read_seq, $3)
+        WHERE room_id = $1 AND member_kind = 'user' AND member_id = $2`,
+      [room.id, user.id, newest]
+    );
+  }
+
   return Response.json({
-    room: { id: room.id, type: room.type, title: room.title },
+    room: { id: room.id, type: room.type, title: room.title, description: room.description },
     messages: signed,
     hasMore: messages.length >= Math.min(Math.max(limit || 30, 1), 100),
     lastSeq: messages.length ? messages[messages.length - 1].seq : null,

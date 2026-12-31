@@ -1,5 +1,5 @@
 /* ============================================================
-   AL-Faisal — formal correspondence room
+   شبشب ماما — the game team room
    Palette: deep charcoal, restrained bronze, warm paper text.
    ============================================================ */
 
@@ -1684,4 +1684,196 @@ a {
   gap: 6px;
   font-size: 13.5px;
   color: var(--text);
+}
+
+/* Topic rooms: description under the name, unread badge, pins, search */
+.room-tab-name {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.room-tab-desc {
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 1.5;
+  white-space: normal;
+  text-align: right;
+}
+
+.room-tab-unread {
+  min-width: 22px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: var(--gold-2);
+  color: #16130e;
+  font-size: 11px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.pin-bar {
+  margin: 10px 0 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(185, 149, 95, 0.06);
+}
+
+.pin-bar-head {
+  display: block;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: var(--gold-2);
+  margin-bottom: 6px;
+}
+
+.pin-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pin-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--text);
+}
+
+.pin-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.pin-x {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 15px;
+  line-height: 1;
+}
+
+.pin-btn {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 2px;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.msg:hover .pin-btn,
+.pin-btn.on {
+  opacity: 1;
+}
+
+.pin-btn.on {
+  color: var(--gold-2);
+}
+
+.search-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(9, 9, 8, 0.72);
+  backdrop-filter: blur(2px);
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 48px 16px 16px;
+}
+
+.search-box {
+  width: min(680px, 100%);
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.search-input {
+  flex: 1;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--line-strong);
+  background: #14120f;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+}
+
+.search-results {
+  width: min(680px, 100%);
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+}
+
+.search-hit {
+  text-align: right;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: #14120f;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.search-hit-room {
+  font-size: 11px;
+  color: var(--gold-2);
+}
+
+.search-hit-body {
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.search-hit-meta {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+/* Mobile header: the room name must keep its space; actions shrink. */
+@media (max-width: 640px) {
+  .topbar-inner {
+    gap: 8px;
+  }
+  .topbar .brand {
+    display: none;
+  }
+  .topbar-text {
+    flex: 1;
+    min-width: 0;
+  }
+  .room-title,
+  .room-sub {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-align: right;
+  }
+  .topbar-actions {
+    gap: 6px;
+    flex-shrink: 0;
+  }
+  .topbar-actions .icon-btn {
+    width: 34px;
+    height: 34px;
+  }
 }

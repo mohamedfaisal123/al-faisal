@@ -17,8 +17,8 @@ const body = IBM_Plex_Sans_Arabic({
 });
 
 export const metadata: Metadata = {
-  title: "AL-Faisal — غرفة المراسلات",
-  description: "غرفة مراسلات خاصة بمكتب المحاماة: رسائل، مرفقات، ونداءات مباشرة.",
+  title: "شبشب ماما — غرفة الفريق",
+  description: "غرفة عمل فريق لعبة شبشب ماما: رومات مواضيع، مرفقات، وقرارات مثبتة.",
   robots: { index: false, follow: false },
 };
 

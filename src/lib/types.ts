@@ -19,11 +19,37 @@ export type Room = {
   id: string;
   type: RoomType;
   title: string;
+  description: string;
+  slug: string | null;
+  position: number;
   ownerId: string | null;
   createdAt: string;
 };
 
-export type RoomView = Room & { peer: Peer | null; members: Peer[] };
+export type RoomView = Room & {
+  peer: Peer | null;
+  members: Peer[];
+  unread?: number;
+  pinnedCount?: number;
+};
+
+export type PinnedMessage = {
+  id: string;
+  roomId: string;
+  roomTitle: string;
+  body: string;
+  authorName: string;
+  createdAt: string;
+};
+
+export type SearchHit = {
+  id: string;
+  roomId: string;
+  roomTitle: string;
+  body: string;
+  authorName: string;
+  createdAt: string;
+};
 
 export type ApiKey = {
   id: string;

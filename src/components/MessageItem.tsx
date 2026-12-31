@@ -8,6 +8,8 @@ type Props = {
   message: MessageWithAttachments;
   ownerName: string;
   replySource?: MessageWithAttachments | null;
+  pinned?: boolean;
+  onPin?: () => void;
 };
 
 function AttachmentView({ attachment }: { attachment: Attachment }) {
@@ -51,7 +53,7 @@ function AttachmentView({ attachment }: { attachment: Attachment }) {
   );
 }
 
-export default function MessageItem({ message, ownerName, replySource }: Props) {
+export default function MessageItem({ message, ownerName, replySource, pinned, onPin }: Props) {
   const own = message.author.kind === "user";
   const parts = highlightParts(message.body);
 
@@ -64,6 +66,20 @@ export default function MessageItem({ message, ownerName, replySource }: Props) 
         <time className="msg-time tnum" dateTime={message.createdAt}>
           {formatTime(message.createdAt)}
         </time>
+        {onPin ? (
+          <button
+            type="button"
+            className={`pin-btn${pinned ? " on" : ""}`}
+            onClick={onPin}
+            title={pinned ? "شيل التثبيت" : "ثبّت الرسالة"}
+            aria-label={pinned ? "شيل التثبيت" : "ثبّت الرسالة"}
+          >
+            <svg width="13" height="13" viewBox="0 0 24 24" fill={pinned ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.6">
+              <path d="M9 4h6l-1 6 3 3v2H7v-2l3-3-1-6z" />
+              <path d="M12 15v5" />
+            </svg>
+          </button>
+        ) : null}
       </div>
 
       {replySource ? (

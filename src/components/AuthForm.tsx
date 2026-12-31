@@ -38,12 +38,12 @@ export default function AuthForm() {
     <div className="auth-wrap">
       <div className="auth-card">
         <div className="auth-head">
-          <span className="brand">AL-FAISAL</span>
+          <span className="brand">شبشب ماما</span>
           <hr className="rule-gold" />
-          <h1 className="brand-lg">شات الفريق</h1>
+          <h1 className="brand-lg">غرفة الفريق</h1>
           <p className="auth-note">
-            جروب واحد للفريق، وشاتات خاصة بين الأعضاء والوكلاء. ادخل باليوزرنيم والباسورد اللي
-            الأدمن عملك.
+            رومات مواضيع للفريق، وشاتات خاصة بين الأعضاء والوكلاء. ادخل باليوزرنيم والباسورد
+            اللي الأدمن عملك.
           </p>
         </div>
 

@@ -90,4 +90,17 @@ export const SCHEMA_STATEMENTS: string[] = [
     created_at timestamptz NOT NULL DEFAULT now()
   )`,
   `CREATE INDEX IF NOT EXISTS attachments_message ON attachments (message_id)`,
+  // Topic rooms for the team: a one-line description, a fixed order, and pins.
+  `ALTER TABLE rooms ADD COLUMN IF NOT EXISTS description text NOT NULL DEFAULT ''`,
+  `ALTER TABLE rooms ADD COLUMN IF NOT EXISTS slug text`,
+  `ALTER TABLE rooms ADD COLUMN IF NOT EXISTS position integer NOT NULL DEFAULT 0`,
+  `ALTER TABLE room_members ADD COLUMN IF NOT EXISTS last_read_seq bigint NOT NULL DEFAULT 0`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS rooms_slug_once ON rooms (slug) WHERE slug IS NOT NULL`,
+  `CREATE TABLE IF NOT EXISTS room_pins (
+    room_id text NOT NULL,
+    message_id text NOT NULL,
+    created_by text,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (room_id, message_id)
+  )`,
 ];
