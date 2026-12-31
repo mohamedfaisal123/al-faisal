@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Composer from "./Composer";
+import ThemeToggle from "./ThemeToggle";
 import MessageItem from "./MessageItem";
 import { dayKey, formatDay, initials } from "@/lib/format";
 import type {
@@ -29,6 +30,19 @@ function roomName(room: RoomItem): string {
   if (room.type === "public") return room.title || "العامة";
   if (room.type === "space") return "رومي";
   return room.peer?.name || "خاصة";
+}
+
+const ROOM_LOOK: Record<string, { icon: string; tint: string }> = {
+  models: { icon: "◈", tint: "#c8a86a" },
+  map: { icon: "◎", tint: "#9fb3c8" },
+  perf: { icon: "◍", tint: "#c98f6a" },
+  store: { icon: "◇", tint: "#a9c1a0" },
+  decisions: { icon: "★", tint: "#d8bf94" },
+};
+
+function roomLook(room: RoomItem) {
+  if (room.type !== "public") return { icon: "•", tint: "var(--muted)" };
+  return ROOM_LOOK[room.slug || ""] || { icon: "•", tint: "var(--gold-2)" };
 }
 
 function roomKindLabel(room: RoomItem): string {
@@ -77,6 +91,8 @@ export default function SpaceClient({ user }: { user: User }) {
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const [hits, setHits] = useState<{ id: string; roomId: string; roomTitle: string; body: string; authorName: string; createdAt: string }[]>([]);
+  const [project, setProject] = useState<{ stage: number; stages: { key: string; title: string; next: string }[] } | null>(null);
+  const [celebrate, setCelebrate] = useState(0);
 
   const lastSeq = useRef(0);
   const loadingOlderRef = useRef(false);
@@ -152,6 +168,15 @@ export default function SpaceClient({ user }: { user: User }) {
     };
   }, [loadRooms, loadDirectory]);
 
+  useEffect(() => {
+    fetch("/api/project", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d) setProject(d);
+      })
+      .catch(() => undefined);
+  }, []);
+
   const loadPins = useCallback(async (roomId: string) => {
     const res = await fetch(`/api/pins?room=${roomId}`, { cache: "no-store" });
     if (!res.ok) {
@@ -183,7 +208,8 @@ export default function SpaceClient({ user }: { user: User }) {
           : room
       )
     );
-    showToast(pinned ? "اتثبتت فوق الروم" : "اتشالت من المثبت");
+    if (pinned) setCelebrate((n) => n + 1);
+    showToast(pinned ? "اتثبتت فوق الروم — قرار محفوظ" : "اتشالت من المثبت");
   }
 
   useEffect(() => {
@@ -381,6 +407,7 @@ export default function SpaceClient({ user }: { user: User }) {
   const roomList = (
     <nav className="rooms-nav" aria-label="الرومات">
       <div className="nav-head">الرومات</div>
+      {rooms.length === 0 ? <p className="rooms-note">بتحميل الرومات…</p> : null}
       {rooms.map((room) => (
         <button
           key={room.id}
@@ -391,10 +418,17 @@ export default function SpaceClient({ user }: { user: User }) {
             setDrawer(false);
           }}
         >
-          <span className="room-tab-name">
-            {roomName(room)}
-            {room.type === "public" ? <span className="room-tab-kind">{roomKindLabel(room)}</span> : null}
-            {room.description ? <span className="room-tab-desc">{room.description}</span> : null}
+          <span className="room-tab-row">
+            <span className="room-ico" style={{ color: roomLook(room).tint }}>
+              {roomLook(room).icon}
+            </span>
+            <span className="room-tab-text">
+              <span className="room-tab-name">
+                {roomName(room)}
+                {room.type === "public" ? <span className="room-tab-kind">{roomKindLabel(room)}</span> : null}
+              </span>
+              {room.description ? <span className="room-tab-desc">{room.description}</span> : null}
+            </span>
           </span>
           {(room.unread || 0) > 0 ? (
             <span className="room-tab-unread tnum">{room.unread}</span>
@@ -500,6 +534,7 @@ export default function SpaceClient({ user }: { user: User }) {
                 <path d="M10.3 20a2 2 0 0 0 3.4 0" />
               </svg>
             </button>
+            <ThemeToggle compact />
             <button
               type="button"
               className="icon-btn"
@@ -531,6 +566,29 @@ export default function SpaceClient({ user }: { user: User }) {
           </div>
         </div>
       </header>
+
+      {project ? (
+        <div className="project-bar" aria-label="مراحل المشروع">
+          {project.stages.map((step, index) => (
+            <span key={step.key} style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>
+              <span
+                className={`stage-step${index + 1 < project.stage ? " done" : ""}${
+                  index + 1 === project.stage ? " now" : ""
+                }`}
+              >
+                <span className="stage-dot" />
+                {step.title}
+              </span>
+              {index < project.stages.length - 1 ? <span className="stage-sep" /> : null}
+            </span>
+          ))}
+          <span className="project-next">
+            {project.stage >= project.stages.length
+              ? "المرحلة الأخيرة — الإطلاق"
+              : `الخطوة الجاية: ${project.stages[project.stage - 1]?.next || ""}`}
+          </span>
+        </div>
+      ) : null}
 
       <div className="stage with-nav">
         <aside className="rooms-side">{roomList}</aside>
@@ -586,6 +644,11 @@ export default function SpaceClient({ user }: { user: User }) {
 
             {!loading && messages.length === 0 ? (
               <div className="empty-state">
+                {activeRoom?.type === "public" ? (
+                  <div className="empty-ico" style={{ color: roomLook(activeRoom).tint }}>
+                    {roomLook(activeRoom).icon}
+                  </div>
+                ) : null}
                 <p style={{ margin: 0 }}>لا توجد رسائل هنا بعد.</p>
                 <p style={{ margin: "6px 0 0" }}>
                   {activeRoom?.type === "public"
@@ -707,6 +770,21 @@ export default function SpaceClient({ user }: { user: User }) {
               ))
             )}
           </div>
+        </div>
+      ) : null}
+
+      {celebrate > 0 ? (
+        <div className="celebrate" key={celebrate} aria-hidden>
+          {Array.from({ length: 14 }).map((_, i) => (
+            <span
+              key={i}
+              style={{
+                left: `${8 + i * 6}%`,
+                animationDelay: `${(i % 5) * 60}ms`,
+                background: i % 2 ? "var(--gold-2)" : "var(--gold)",
+              }}
+            />
+          ))}
         </div>
       ) : null}
 

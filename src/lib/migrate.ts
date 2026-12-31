@@ -135,6 +135,9 @@ export async function migrate(): Promise<void> {
     );
   }
 
+  // One row for the project stage shown in the progress bar.
+  await q(`INSERT INTO project_state (id, stage) VALUES ('main', 1) ON CONFLICT (id) DO NOTHING`);
+
   // The admin account for Mohamed (username mohamed, role admin). Created once;
   // an existing account with that username is promoted, never re-passworded.
   const named = await one(`SELECT id FROM users WHERE lower(username) = 'mohamed'`);

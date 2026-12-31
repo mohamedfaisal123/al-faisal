@@ -1,5 +1,7 @@
 "use client";
 
+import ThemeToggle from "./ThemeToggle";
+
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { initials } from "@/lib/format";
@@ -154,6 +156,7 @@ export default function AdminClient({ meName }: { meName: string }) {
             <div className="room-title">إدارة الفريق</div>
             <div className="room-sub">{meName}</div>
           </div>
+          <ThemeToggle compact />
           <span className="avatar">{initials(meName)}</span>
         </div>
       </header>

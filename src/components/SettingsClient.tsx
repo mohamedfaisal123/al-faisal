@@ -1,5 +1,7 @@
 "use client";
 
+import ThemeToggle from "./ThemeToggle";
+
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -126,6 +128,17 @@ export default function SettingsClient({ user, initialKeys }: Props) {
       </header>
 
       <main className="page-body">
+        <section className="card">
+          <h2 className="card-title">الشكل</h2>
+          <div className="row-between">
+            <div>
+              <div className="card-line">ثيم الموقع</div>
+              <div className="card-hint">تلقائي بيتبع إعداد الجهاز. فاتح وغامق تصميمين مختلفين مش عكس ألوان.</div>
+            </div>
+            <ThemeToggle />
+          </div>
+        </section>
+
         <section className="card">
           <h2 className="card-title">حسابك</h2>
           <form onSubmit={saveProfile} className="card-form">

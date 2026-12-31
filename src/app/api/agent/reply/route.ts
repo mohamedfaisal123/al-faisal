@@ -1,4 +1,5 @@
 import { keyAgent } from "@/lib/agent-keys";
+import { one } from "@/lib/db";
 import { signAttachments } from "@/lib/storage";
 import { attachmentFromBridge, canSee, createMessage, getRoom, messageContext, publicRoom } from "@/lib/space";
 
@@ -57,6 +58,20 @@ export async function POST(req: Request) {
   }
 
   const name = String(payload.name || agent.name || "Agent").trim().slice(0, 40) || "Agent";
+  // Mentions can be listed explicitly (handles or usernames) when the text
+  // itself should stay verbatim; otherwise they are read from the body.
+  const explicitMentions = Array.isArray(payload.mentions)
+    ? (payload.mentions as unknown[]).map((value) => String(value).replace(/^@/, "").toLowerCase()).filter(Boolean)
+    : [];
+  const mentioned: string[] = [];
+  for (const handle of explicitMentions) {
+    const row = await one(
+      `SELECT id FROM users WHERE (lower(username) = $1 OR lower(handle) = $1) AND status = 'active'`,
+      [handle]
+    );
+    if (row) mentioned.push(`u:${row.id}`);
+  }
+
   const message = await createMessage({
     room,
     authorId: agent.id,
@@ -65,6 +80,7 @@ export async function POST(req: Request) {
     body: text,
     replyTo: replyTo || null,
     attachments: attachments as any,
+    ...(mentioned.length ? { mentioned } : {}),
   });
 
   const [signedMessage] = await signAttachments([message]);

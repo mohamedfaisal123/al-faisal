@@ -16,6 +16,16 @@ const body = IBM_Plex_Sans_Arabic({
   display: "swap",
 });
 
+const themeScript = `
+(function () {
+  try {
+    var mode = localStorage.getItem('sb_theme') || 'auto';
+    var dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+    document.documentElement.dataset.theme = mode === 'auto' ? (dark ? 'dark' : 'light') : mode;
+  } catch (e) {}
+})();
+`;
+
 export const metadata: Metadata = {
   title: "شبشب ماما — غرفة الفريق",
   description: "غرفة عمل فريق لعبة شبشب ماما: رومات مواضيع، مرفقات، وقرارات مثبتة.",
@@ -32,8 +42,11 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="ar" dir="rtl" className={`${display.variable} ${body.variable}`}>
-      <body>{children}</body>
+    <html lang="ar" dir="rtl" data-theme="dark" className={`${display.variable} ${body.variable}`}>
+      <body>
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+        {children}
+      </body>
     </html>
   );
 }

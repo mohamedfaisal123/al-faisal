@@ -96,6 +96,11 @@ export const SCHEMA_STATEMENTS: string[] = [
   `ALTER TABLE rooms ADD COLUMN IF NOT EXISTS position integer NOT NULL DEFAULT 0`,
   `ALTER TABLE room_members ADD COLUMN IF NOT EXISTS last_read_seq bigint NOT NULL DEFAULT 0`,
   `CREATE UNIQUE INDEX IF NOT EXISTS rooms_slug_once ON rooms (slug) WHERE slug IS NOT NULL`,
+  `CREATE TABLE IF NOT EXISTS project_state (
+    id text PRIMARY KEY,
+    stage integer NOT NULL DEFAULT 1,
+    updated_at timestamptz NOT NULL DEFAULT now()
+  )`,
   `CREATE TABLE IF NOT EXISTS room_pins (
     room_id text NOT NULL,
     message_id text NOT NULL,

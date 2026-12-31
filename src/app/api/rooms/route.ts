@@ -1,7 +1,7 @@
 import { currentUser } from "@/lib/auth";
 
 import { one, q } from "@/lib/db";
-import { findOrCreateDm, listRooms, spaceRoom } from "@/lib/space";
+import { findOrCreateDm, listRooms } from "@/lib/space";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -10,8 +10,7 @@ export async function GET() {
   const user = await currentUser();
   if (!user) return Response.json({ error: "unauth" }, { status: 401 });
 
-  // Make sure the personal space exists before listing.
-  await spaceRoom(user);
+  // No personal scratch room any more: the team works in topic rooms and DMs.
   const rooms = await listRooms(user);
 
   const ids = rooms.map((r) => r.id);
