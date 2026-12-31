@@ -12,6 +12,19 @@ import { newId } from "./ids";
  *  - the admin account exists (mohamed / 555555) if the site has no admin yet
  */
 export async function migrate(): Promise<void> {
+  await q(`CREATE TABLE IF NOT EXISTS builds (
+    id text PRIMARY KEY,
+    version text NOT NULL,
+    platform text NOT NULL DEFAULT 'android',
+    status text NOT NULL DEFAULT 'success',
+    commit_sha text,
+    note text,
+    size integer DEFAULT 0,
+    file_key text,
+    built_by text,
+    created_at timestamptz DEFAULT now()
+  )`);
+
   await q(`CREATE TABLE IF NOT EXISTS library_files (
     id text PRIMARY KEY,
     name text NOT NULL,

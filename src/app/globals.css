@@ -2826,3 +2826,52 @@ a {
   display: flex;
   gap: 8px;
 }
+
+/* سجل البناء: كل بناء في صف، والحالة باينة من لونه. */
+.build-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+  font-size: 12.5px;
+}
+
+.build-version {
+  font-weight: 600;
+  color: var(--gold);
+  direction: ltr;
+}
+
+.build-badge {
+  padding: 2px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.build-status {
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+}
+
+.status-success {
+  color: #8fbf9a;
+  border-color: #4d7a58;
+}
+
+.status-failed {
+  color: #e3a99c;
+  border-color: #7a3b32;
+}
+
+.status-running {
+  color: #c8a86a;
+  border-color: #7a6a3b;
+}
