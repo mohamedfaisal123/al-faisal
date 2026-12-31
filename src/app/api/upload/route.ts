@@ -1,12 +1,11 @@
 import { currentUser } from "@/lib/auth";
 import { keyOwner } from "@/lib/agent-keys";
 import { objectKey, putObject } from "@/lib/storage";
+import { checkFile, storageUsed } from "@/lib/limits";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
-
-const MAX_BYTES = 100 * 1024 * 1024;
 
 export async function POST(req: Request) {
   const user = (await currentUser()) || (await keyOwner(req));
@@ -27,8 +26,9 @@ export async function POST(req: Request) {
   }
 
   const blob = file as File;
-  if (blob.size > MAX_BYTES) {
-    return Response.json({ error: "file_too_large", maxBytes: MAX_BYTES }, { status: 413 });
+  const verdict = checkFile(blob.name || "file", blob.type || "application/octet-stream", blob.size, await storageUsed());
+  if (verdict.error) {
+    return Response.json({ error: "file_too_large", kind: verdict.kind, message: verdict.error }, { status: 413 });
   }
 
   const buffer = Buffer.from(await blob.arrayBuffer());

@@ -52,7 +52,7 @@ export async function uploadFile(
   const signRes = await fetch("/api/upload/sign", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ name, mime }),
+    body: JSON.stringify({ name, mime, size: file.size }),
   });
   if (!signRes.ok) throw new Error("تعذّر تجهيز الرفع");
   const sign = (await signRes.json()) as SignResponse;

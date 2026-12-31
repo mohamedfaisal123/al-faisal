@@ -16,6 +16,11 @@ export async function POST(req: Request) {
   const resolved = await keyAgent(req);
   if (!resolved) return Response.json({ error: "unauthorized" }, { status: 401 });
   const { agent } = resolved;
+  // A token belongs to an agent account. A human's token may never post as one,
+  // or the row ends up with a person's name and an agent's kind.
+  if (agent.kind !== "agent") {
+    return Response.json({ error: "not_an_agent_account" }, { status: 403 });
+  }
 
   let payload: any = {};
   try {

@@ -23,6 +23,7 @@ export type RoomView = Room & {
   members: Peer[];
   unread?: number;
   pinnedCount?: number;
+  lastMessageAt?: string | null;
 };
 
 const MESSAGE_SELECT = `
@@ -180,8 +181,9 @@ export async function listRooms(user: User): Promise<RoomView[]> {
   await ensurePublicMembership(user);
   const admin = isAdminUser(user);
   const rows = await q(
-    `SELECT r.* FROM rooms r
+    `SELECT r.*, lm.last_at FROM rooms r
       ${admin ? "" : "JOIN room_members m ON m.room_id = r.id AND m.member_kind = 'user' AND m.member_id = $1"}
+      LEFT JOIN LATERAL (SELECT MAX(created_at) AS last_at FROM messages WHERE room_id = r.id) lm ON true
       WHERE r.type IN ('public', 'space', 'dm', 'agent_dm')
       ORDER BY CASE r.type WHEN 'public' THEN 0 WHEN 'space' THEN 1 ELSE 2 END,
                r.position, r.created_at`,
@@ -195,7 +197,18 @@ export async function listRooms(user: User): Promise<RoomView[]> {
       room.type === "dm" || room.type === "agent_dm"
         ? members.find((m) => !(m.kind === "user" && m.id === user.id)) || null
         : null;
-    views.push({ ...room, members, peer });
+    // A private room is named after the two sides, never after one of them.
+    const title =
+      room.type === "dm" || room.type === "agent_dm"
+        ? members.map((m) => m.name).join(" ↔ ") || room.title
+        : room.title;
+    views.push({
+      ...room,
+      title,
+      members,
+      peer,
+      lastMessageAt: row.last_at ? new Date(row.last_at).toISOString() : null,
+    });
   }
   return views;
 }

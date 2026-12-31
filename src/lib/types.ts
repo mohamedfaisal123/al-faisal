@@ -31,6 +31,7 @@ export type RoomView = Room & {
   members: Peer[];
   unread?: number;
   pinnedCount?: number;
+  lastMessageAt?: string | null;
 };
 
 export type PinnedMessage = {
