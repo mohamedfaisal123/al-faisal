@@ -49,12 +49,12 @@ export async function GET(req: Request) {
        (SELECT count(*) FROM tasks WHERE lower(owner) = $2) AS tasks_owned,
        (SELECT count(*) FROM tasks WHERE lower(owner) = $2 AND status = 'done') AS tasks_done,
        (SELECT count(*) FROM tasks WHERE lower(assignee) = $2) AS tasks_assigned,
-       (SELECT count(*) FROM decisions WHERE lower(decided_by) LIKE '%' || $2 || '%') AS decisions,
+       (SELECT count(*) FROM decisions WHERE lower(decided_by) LIKE '%' || $2 || '%' OR decided_by = $4) AS decisions,
        (SELECT count(*) FROM builds WHERE built_by = $3) AS builds,
        (SELECT count(*) FROM library_files WHERE uploader_name = $3) AS files,
        (SELECT count(*) FROM reviews WHERE requested_by = $3) AS reviews_asked,
        (SELECT count(*) FROM reviews WHERE lower(reviewer) = $2) AS reviews_given`,
-    [account.id, handle, account.name]
+    [account.id, handle, account.name, account.name]
   );
 
   const rooms = await q(

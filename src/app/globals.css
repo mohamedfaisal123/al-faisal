@@ -1828,10 +1828,12 @@ a {
   padding: 10px 12px;
   border-radius: 12px;
   border: 1px solid var(--line);
-  background: #14120f;
+  background: var(--panel);
   color: var(--text);
   font: inherit;
   cursor: pointer;
+  max-height: 220px;
+  overflow: hidden;
 }
 
 .search-hit-room {
@@ -1842,6 +1844,11 @@ a {
 .search-hit-body {
   font-size: 13px;
   line-height: 1.6;
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  white-space: pre-wrap;
 }
 
 .search-hit-meta {
