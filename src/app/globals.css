@@ -493,7 +493,7 @@ a {
 .msg {
   padding: 17px 0;
   border-bottom: 1px solid var(--line);
-  animation: rise 0.24s ease both;
+  animation: rise 0.24s ease;
 }
 
 .msg:last-child {
@@ -2197,4 +2197,96 @@ a {
   border: 1px solid var(--line-strong);
   background: linear-gradient(180deg, rgba(185, 149, 95, 0.14), rgba(185, 149, 95, 0.04));
   box-shadow: 0 14px 40px -30px rgba(0, 0, 0, 0.9);
+}
+
+/* ---------- refinement pass: softer surfaces, clearer hierarchy ---------- */
+
+:root {
+  --radius: 12px;
+  --radius-sm: 9px;
+}
+
+.topbar {
+  backdrop-filter: saturate(140%) blur(14px);
+  -webkit-backdrop-filter: saturate(140%) blur(14px);
+}
+
+.room-tab {
+  border-radius: var(--radius-sm);
+  padding: 11px 11px;
+}
+
+.room-tab.active {
+  background: linear-gradient(180deg, rgba(185, 149, 95, 0.16), rgba(185, 149, 95, 0.06));
+  border-color: var(--line-strong);
+}
+
+.avatar {
+  background: linear-gradient(160deg, rgba(216, 191, 148, 0.28), rgba(185, 149, 95, 0.1));
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.msg {
+  padding: 16px 0 14px;
+}
+
+.msg-body {
+  line-height: 1.85;
+}
+
+.msg-author {
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.btn,
+.icon-btn {
+  border-radius: var(--radius-sm);
+  transition: background 0.18s ease, border-color 0.18s ease, transform 0.14s ease, color 0.18s ease;
+}
+
+.btn:active,
+.icon-btn:active {
+  transform: translateY(1px);
+}
+
+.seal {
+  border-radius: 999px;
+  padding: 6px 14px;
+  font-size: 12px;
+  letter-spacing: 0.02em;
+}
+
+.day-divider span {
+  border-radius: 999px;
+  padding: 4px 12px;
+  border: 1px solid var(--line);
+}
+
+.pin-bar {
+  border-radius: var(--radius);
+}
+
+.room-title {
+  font-weight: 600;
+}
+
+.project-bar {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+/* A quiet gold rule under the header, the team's signature. */
+.topbar::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  bottom: -1px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(185, 149, 95, 0.55), transparent);
+}
+
+.topbar {
+  position: relative;
 }
