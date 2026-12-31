@@ -90,6 +90,7 @@ export default function SpaceClient({ user }: { user: User }) {
   const [pins, setPins] = useState<{ id: string; body: string; authorName: string; createdAt: string }[]>([]);
   const [pinnedIds, setPinnedIds] = useState<Record<string, boolean>>({});
   const [searchOpen, setSearchOpen] = useState(false);
+  const [sections, setSections] = useState<{ key: string; label: string; href: string; items: { id: string; title: string; meta: string }[] }[]>([]);
   const [searchTerm, setSearchTerm] = useState("");
   const [hits, setHits] = useState<{ id: string; roomId: string; roomTitle: string; body: string; authorName: string; createdAt: string }[]>([]);
   const [project, setProject] = useState<{ stage: number; stages: { key: string; title: string; next: string }[] } | null>(null);
@@ -388,6 +389,7 @@ export default function SpaceClient({ user }: { user: User }) {
     const term = searchTerm.trim();
     if (term.length < 2) {
       setHits([]);
+      setSections([]);
       return;
     }
     const id = window.setTimeout(async () => {
@@ -395,6 +397,7 @@ export default function SpaceClient({ user }: { user: User }) {
       if (!res.ok) return;
       const data = await res.json();
       setHits(data.hits || []);
+      setSections(Array.isArray(data.sections) ? data.sections : []);
     }, 250);
     return () => window.clearTimeout(id);
   }, [searchTerm, searchOpen]);
@@ -793,9 +796,29 @@ export default function SpaceClient({ user }: { user: User }) {
             </button>
           </div>
           <div className="search-results">
+            {sections.length ? (
+              <div className="search-sections">
+                {sections.map((section) => (
+                  <div className="search-section" key={section.key}>
+                    <div className="search-section-head">
+                      <span>{section.label}</span>
+                      <Link href={section.href} className="btn btn-quiet" onClick={() => setSearchOpen(false)}>
+                        افتح
+                      </Link>
+                    </div>
+                    {section.items.map((item) => (
+                      <div className="search-section-item" key={item.id}>
+                        <span>{item.title}</span>
+                        <span className="search-hit-meta">{item.meta}</span>
+                      </div>
+                    ))}
+                  </div>
+                ))}
+              </div>
+            ) : null}
             {searchTerm.trim().length < 2 ? (
               <p className="rooms-note">اكتب حرفين على الأقل.</p>
-            ) : hits.length === 0 ? (
+            ) : hits.length === 0 && sections.length === 0 ? (
               <p className="rooms-note">مفيش نتايج.</p>
             ) : (
               hits.map((hit) => (
