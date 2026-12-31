@@ -35,7 +35,7 @@ export default function BoardClient({ meName, isAdmin }: { meName: string; isAdm
   const [tasks, setTasks] = useState<Task[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState("");
-  const [view, setView] = useState<"all" | "team" | "plan">("team");
+  const [view, setView] = useState<"team" | "plan" | "all" | "evidence">("team");
 
   const load = useCallback(async () => {
     const res = await fetch("/api/tasks", { cache: "no-store" });
@@ -63,7 +63,13 @@ export default function BoardClient({ meName, isAdmin }: { meName: string; isAdm
     setBusy("");
   }
 
-  const shown = tasks.filter((task) => view === "all" || task.kind === view);
+  // "عليه دليل" = a task with something behind it: a branch, a note, or a
+  // status other than open. Everything else is just a line in a plan.
+  const shown = tasks.filter((task) => {
+    if (view === "all") return true;
+    if (view === "evidence") return task.status !== "open";
+    return task.kind === view;
+  });
   const counts = {
     open: shown.filter((t) => t.status === "open").length,
     doing: shown.filter((t) => t.status === "doing").length,
@@ -100,6 +106,7 @@ export default function BoardClient({ meName, isAdmin }: { meName: string; isAdm
           {([
             ["team", "توزيع الفريق"],
             ["plan", "خطة SRS (T001–T159)"],
+            ["evidence", "اللي عليه دليل"],
             ["all", "الكل"],
           ] as const).map(([key, label]) => (
             <button

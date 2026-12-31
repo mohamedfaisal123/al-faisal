@@ -10,14 +10,15 @@ type Decision = {
   title: string;
   reason: string;
   decidedBy: string;
-  decidedAt: string;
+  decidedAt: string | null;
   messageId: string | null;
   roomId: string | null;
   roomTitle: string | null;
   messageBody: string | null;
 };
 
-function when(iso: string) {
+function when(iso: string | null) {
+  if (!iso) return null;
   const d = new Date(iso);
   return d.toLocaleString("ar-EG-u-nu-latn", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
 }
@@ -127,14 +128,19 @@ export default function DecisionsClient({ meName, isAdmin }: { meName: string; i
             {decision.reason ? <p className="decision-reason">{decision.reason}</p> : null}
             <div className="decision-meta">
               <span>{decision.decidedBy}</span>
-              <span>·</span>
-              <span>{when(decision.decidedAt)}</span>
+              {when(decision.decidedAt) ? (
+                <>
+                  <span>·</span>
+                  <span>{when(decision.decidedAt)}</span>
+                </>
+              ) : null}
               {decision.roomTitle ? (
                 <>
                   <span>·</span>
                   <span>{decision.roomTitle}</span>
                 </>
               ) : null}
+              {!decision.messageId ? <span className="decision-nosource">بدون مصدر</span> : null}
               {decision.messageId ? (
                 <Link
                   className="decision-link"

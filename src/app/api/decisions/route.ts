@@ -22,7 +22,7 @@ export async function GET() {
       title: row.title,
       reason: row.reason,
       decidedBy: row.decided_by,
-      decidedAt: new Date(row.decided_at).toISOString(),
+      decidedAt: row.decided_at ? new Date(row.decided_at).toISOString() : null,
       messageId: row.message_id || null,
       roomId: row.room_id || null,
       roomTitle: row.room_title || null,
@@ -54,11 +54,25 @@ export async function POST(req: Request) {
     roomId = (row as any[])[0]?.room_id || null;
   }
 
+  // The decision's own date and author come from the message it was said in.
+  // With no source message there is no date and no owner: it says so plainly
+  // instead of borrowing the moment someone typed it in.
+  let decidedBy = "بدون مصدر";
+  let decidedAt: string | null = null;
+  if (messageId) {
+    const source = await q(`SELECT author_name, created_at FROM messages WHERE id = $1`, [messageId]);
+    const row = (source as any[])[0];
+    if (row) {
+      decidedBy = String(row.author_name);
+      decidedAt = new Date(row.created_at).toISOString();
+    }
+  }
+
   const id = newId();
   await q(
-    `INSERT INTO decisions (id, title, reason, decided_by, message_id, room_id)
-     VALUES ($1,$2,$3,$4,$5,$6)`,
-    [id, title, reason, user.name, messageId, roomId]
+    `INSERT INTO decisions (id, title, reason, decided_by, decided_at, message_id, room_id)
+     VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+    [id, title, reason, decidedBy, decidedAt, messageId, roomId]
   );
   return Response.json({ ok: true, id });
 }
