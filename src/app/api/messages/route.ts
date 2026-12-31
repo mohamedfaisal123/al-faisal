@@ -1,6 +1,6 @@
 import { currentUser } from "@/lib/auth";
 import { agentByOwner } from "@/lib/agents";
-import { createMessage, getRoom, isMember, loadMessages, publicRoom } from "@/lib/space";
+import { canSee, createMessage, getRoom, loadMessages, publicRoom } from "@/lib/space";
 import { signAttachments } from "@/lib/storage";
 
 export const runtime = "nodejs";
@@ -18,8 +18,9 @@ export async function GET(req: Request) {
 
   const room = roomId ? await getRoom(roomId) : await publicRoom();
   if (!room) return Response.json({ error: "notfound" }, { status: 404 });
-  // Access comes from membership only. A room you are not in does not exist.
-  if (room.type !== "public" && !(await isMember(room.id, user))) {
+  // Access comes from membership (admins see everything). A room you are not in
+  // does not exist for you.
+  if (!(await canSee(room, user))) {
     return Response.json({ error: "notfound" }, { status: 404 });
   }
 
@@ -54,7 +55,7 @@ export async function POST(req: Request) {
   const roomId = String(payload.roomId || "");
   const room = roomId ? await getRoom(roomId) : await publicRoom();
   if (!room) return Response.json({ error: "notfound" }, { status: 404 });
-  if (room.type !== "public" && !(await isMember(room.id, user))) {
+  if (!(await canSee(room, user))) {
     return Response.json({ error: "notfound" }, { status: 404 });
   }
 

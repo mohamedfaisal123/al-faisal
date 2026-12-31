@@ -3,7 +3,9 @@ export type User = {
   email: string;
   name: string;
   handle: string;
-  role: "owner" | "member";
+  username: string;
+  kind: "user" | "agent";
+  role: "admin" | "member";
   status: "active" | "removed";
   notif: boolean;
   createdAt: string;

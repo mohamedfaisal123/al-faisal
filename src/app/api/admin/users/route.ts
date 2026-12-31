@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET() {
   const user = await currentUser();
-  if (!user || user.role !== "owner") {
+  if (!user || user.role !== "admin") {
     return Response.json({ error: "forbidden" }, { status: 403 });
   }
   const rows = await q(

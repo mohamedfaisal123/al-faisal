@@ -434,7 +434,7 @@ export default function SpaceClient({ user }: { user: User }) {
                 <path d="M10.3 20a2 2 0 0 0 3.4 0" />
               </svg>
             </button>
-            {user.role === "owner" ? (
+            {user.role === "admin" ? (
               <Link href="/admin" className="icon-btn" title="إدارة الموقع" aria-label="إدارة الموقع">
                 <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
                   <path d="M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6l7-3z" />

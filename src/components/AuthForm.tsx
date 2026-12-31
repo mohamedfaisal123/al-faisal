@@ -5,8 +5,8 @@ import { useRouter } from "next/navigation";
 
 export default function AuthForm() {
   const router = useRouter();
-  const [email, setEmail] = useState("");
-  const [name, setName] = useState("");
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -15,14 +15,14 @@ export default function AuthForm() {
     setError("");
     setBusy(true);
     try {
-      const res = await fetch("/api/auth/signup", {
+      const res = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ email, name }),
+        body: JSON.stringify({ username, password }),
       });
-      const payload = await res.json();
+      const payload = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(payload.error || "تعذّر الدخول");
+        setError(payload.error || "اليوزرنيم أو الباسورد غلط");
         setBusy(false);
         return;
       }
@@ -40,44 +40,47 @@ export default function AuthForm() {
         <div className="auth-head">
           <span className="brand">AL-FAISAL</span>
           <hr className="rule-gold" />
-          <h1 className="brand-lg">مساحة المراسلات</h1>
+          <h1 className="brand-lg">شات الفريق</h1>
           <p className="auth-note">
-            لكل مستخدم مساحة خاصة: رومه ورسائله ومرفقاته، ومحدش بيشوفها غيره. اكتب بريدك واسمك للدخول —
-            لا كلمة مرور ولا خطوة تحقق.
+            جروب واحد للفريق، وشاتات خاصة بين الأعضاء والوكلاء. ادخل باليوزرنيم والباسورد اللي
+            الأدمن عملك.
           </p>
         </div>
 
         <form className="auth-form" onSubmit={submit}>
           <div>
-            <label className="label" htmlFor="email">
-              البريد الإلكتروني
+            <label className="label" htmlFor="username">
+              اليوزرنيم
             </label>
             <input
-              id="email"
+              id="username"
               className="field"
-              type="email"
-              inputMode="email"
-              autoComplete="email"
+              type="text"
+              autoComplete="username"
+              autoCapitalize="none"
+              spellCheck={false}
               dir="ltr"
               required
-              placeholder="name@example.com"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              placeholder="mohamed"
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
             />
           </div>
 
           <div>
-            <label className="label" htmlFor="name">
-              الاسم الذي يظهر في مساحتك
+            <label className="label" htmlFor="password">
+              الباسورد
             </label>
             <input
-              id="name"
+              id="password"
               className="field"
-              type="text"
-              autoComplete="name"
-              placeholder="مثال: محمد فيصل"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
+              type="password"
+              autoComplete="current-password"
+              dir="ltr"
+              required
+              placeholder="••••••"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
             />
           </div>
 
@@ -89,8 +92,8 @@ export default function AuthForm() {
         </form>
 
         <div className="auth-foot">
-          <span>لو عندك حساب بنفس البريد، الدخول يرجعك لمساحتك كما هي.</span>
-          <span>كل مستخدم يوصّل وكيله بمفتاح خاص به من صفحة الإعدادات.</span>
+          <span>التسجيل مقفول — الحسابات بتتعمل من الأدمن.</span>
+          <span>الوكلاء بيدخلوا بالتوكن بتاعهم من الـAPI، مش من الصفحة دي.</span>
         </div>
       </div>
     </div>

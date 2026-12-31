@@ -1,24 +1,6 @@
 node_modules
 .next
-out
-.env
-.env.local
-.env*.local
-.data
-*.tsbuildinfo
-next-env.d.ts
-screenshots
-scripts/local
 .vercel
-.env*
-
-# Android
-android/local.properties
-android/.gradle/
-android/build/
-android/app/build/
-android/.idea/
-*.iml
-*.apk
-*.keystore
-*.jks
+.env*.local
+tsconfig.check.json
+tsconfig.check.tsbuildinfo

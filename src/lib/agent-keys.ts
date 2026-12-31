@@ -2,8 +2,6 @@ import crypto from "node:crypto";
 import { ensureMigrated, one } from "./db";
 import type { User } from "./types";
 import { mapUser } from "./auth";
-import { ensureAgent } from "./agents";
-import type { Agent } from "./types";
 
 export const KEY_PREFIX = "af";
 
@@ -48,10 +46,12 @@ export async function keyOwner(req: Request): Promise<User | null> {
   return user;
 }
 
-/** Resolves the key on a request to the agent it belongs to. */
-export async function keyAgent(req: Request): Promise<{ user: User; agent: Agent } | null> {
+/**
+ * Resolves a token to the account it belongs to. In this model an agent is an
+ * account of its own, so the token owner *is* the agent.
+ */
+export async function keyAgent(req: Request): Promise<{ user: User; agent: User } | null> {
   const user = await keyOwner(req);
   if (!user) return null;
-  const agent = await ensureAgent(user);
-  return { user, agent };
+  return { user, agent: user };
 }

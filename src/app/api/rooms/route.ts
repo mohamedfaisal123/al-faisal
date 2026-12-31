@@ -1,7 +1,7 @@
 import { currentUser } from "@/lib/auth";
-import { agentById } from "@/lib/agents";
+
 import { one, q } from "@/lib/db";
-import { findOrCreateAgentDm, findOrCreateDm, listRooms, spaceRoom } from "@/lib/space";
+import { findOrCreateDm, listRooms, spaceRoom } from "@/lib/space";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -54,11 +54,12 @@ export async function POST(req: Request) {
   }
 
   if (type === "agent_dm") {
-    const agentId = String(payload.agentId || "");
+    // With agents as accounts this is the same two-member room as a DM.
+    const agentId = String(payload.agentId || payload.userId || "");
     if (!agentId) return Response.json({ error: "agentId مطلوب" }, { status: 400 });
-    const agent = await agentById(agentId);
-    if (!agent) return Response.json({ error: "notfound" }, { status: 404 });
-    const room = await findOrCreateAgentDm(user, agent.id, agent.ownerId);
+    const other = await one(`SELECT id FROM users WHERE id = $1 AND status = 'active'`, [agentId]);
+    if (!other) return Response.json({ error: "notfound" }, { status: 404 });
+    const room = await findOrCreateDm(user, agentId);
     return Response.json({ room });
   }
 

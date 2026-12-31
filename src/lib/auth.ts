@@ -49,16 +49,23 @@ export function parseSession(token: string | undefined | null): Session | null {
 }
 
 export function mapUser(row: any): User {
+  const role = row.role === "owner" || row.role === "admin" ? "admin" : "member";
   return {
     id: row.id,
-    email: row.email,
+    email: row.email || "",
     name: row.name,
-    handle: row.handle || "",
-    role: row.role === "owner" ? "owner" : "member",
+    handle: row.handle || row.username || "",
+    username: row.username || "",
+    kind: row.kind === "agent" ? "agent" : "user",
+    role,
     status: row.status === "removed" ? "removed" : "active",
     notif: Boolean(row.notif),
     createdAt: new Date(row.created_at).toISOString(),
   };
+}
+
+export function isAdmin(user: User | null | undefined): boolean {
+  return Boolean(user && user.role === "admin");
 }
 
 /** The signed-in user, or null. A removed user is treated as signed out. */

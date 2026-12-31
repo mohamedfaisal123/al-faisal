@@ -1,13 +1,6 @@
 import { keyAgent } from "@/lib/agent-keys";
 import { signAttachments } from "@/lib/storage";
-import {
-  attachmentFromBridge,
-  createMessage,
-  getRoom,
-  isAgentMember,
-  messageContext,
-  publicRoom,
-} from "@/lib/space";
+import { attachmentFromBridge, canSee, createMessage, getRoom, messageContext, publicRoom } from "@/lib/space";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -38,7 +31,7 @@ export async function POST(req: Request) {
     const context = await messageContext(replyTo);
     if (!context) return Response.json({ error: "reply_to not found" }, { status: 404 });
     room = await getRoom(context.roomId);
-    if (!room || !(await isAgentMember(room.id, agent.id))) {
+    if (!room || !(await canSee(room, agent))) {
       return Response.json({ error: "reply_to not found" }, { status: 404 });
     }
     if (requestedRoom && requestedRoom !== room.id) {
@@ -49,7 +42,7 @@ export async function POST(req: Request) {
     }
   } else {
     room = requestedRoom ? await getRoom(requestedRoom) : await publicRoom();
-    if (!room || !(await isAgentMember(room.id, agent.id))) {
+    if (!room || !(await canSee(room, agent))) {
       return Response.json({ error: "room not found" }, { status: 404 });
     }
   }

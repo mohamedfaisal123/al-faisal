@@ -1,30 +1,69 @@
 import { one, q } from "./db";
-import { ensureAgent, uniqueHandle } from "./agents";
+import { uniqueHandle } from "./agents";
+import { hashPassword, normalizeUsername } from "./passwords";
+import { newId } from "./ids";
 
 /**
- * Idempotent backfill from the single-room model to rooms + membership.
- * Runs after the schema statements on every cold start; each step is a no-op
- * once it has been applied.
+ * Idempotent backfill. Runs once per instance after the schema statements:
+ *  - owner role becomes admin
+ *  - every user gets a handle and a username
+ *  - every row in `agents` becomes a real agent account (kind = 'agent') and its
+ *    rooms/messages move to that account, so permissions are membership only
+ *  - the admin account exists (mohamed / 555555) if the site has no admin yet
  */
 export async function migrate(): Promise<void> {
-  const noHandle = await q(`SELECT id, email FROM users WHERE handle IS NULL`);
-  for (const row of noHandle) {
-    const handle = await uniqueHandle(String(row.email || "user"), "user", String(row.id));
-    await q(`UPDATE users SET handle = $1 WHERE id = $2`, [handle, row.id]);
+  await q(`UPDATE users SET role = 'admin' WHERE role = 'owner'`);
+  await q(`UPDATE users SET kind = 'user' WHERE kind IS NULL OR kind = ''`);
+
+  // Usernames and handles for accounts created before this model.
+  const bare = await q(`SELECT id, email, name, handle, username FROM users WHERE username IS NULL OR username = ''`);
+  for (const row of bare) {
+    const fromEmail = String(row.email || "").split("@")[0] || String(row.name || "");
+    const base = normalizeUsername(fromEmail) || "member";
+    let candidate = base;
+    for (let i = 0; i < 200; i += 1) {
+      const taken = await one(`SELECT id FROM users WHERE lower(username) = $1 AND id <> $2`, [candidate, row.id]);
+      if (!taken) break;
+      candidate = `${base}${i + 2}`;
+    }
+    await q(`UPDATE users SET username = $1 WHERE id = $2`, [candidate, row.id]);
+    if (!row.handle) {
+      await q(`UPDATE users SET handle = $1 WHERE id = $2`, [candidate, row.id]);
+    }
   }
 
-  const noAgent = await q(
-    `SELECT u.id, u.name, u.email FROM users u
-      WHERE NOT EXISTS (SELECT 1 FROM agents a WHERE a.owner_id = u.id)`
+  // Legacy agents become accounts of their own.
+  const legacy = await q(
+    `SELECT a.id, a.name, a.handle, a.owner_id FROM agents a
+      WHERE NOT EXISTS (SELECT 1 FROM users u WHERE u.id = a.id)`
   );
-  for (const row of noAgent) {
-    await ensureAgent({ id: String(row.id), name: String(row.name || ""), email: String(row.email || "") });
+  for (const agent of legacy) {
+    const username = normalizeUsername(String(agent.handle || "")) || `agent-${String(agent.id).slice(0, 6)}`;
+    const clash = await one(`SELECT id FROM users WHERE lower(username) = $1`, [username]);
+    const accountId = newId();
+    if (!clash) {
+      await q(
+        `INSERT INTO users (id, name, username, handle, kind, role, email)
+         VALUES ($1, $2, $3, $4, 'agent', 'member', NULL)`,
+        [accountId, agent.name || username, username, username]
+      );
+      await q(
+        `INSERT INTO room_members (room_id, member_kind, member_id)
+         SELECT room_id, 'user', $1 FROM room_members WHERE member_kind = 'agent' AND member_id = $2
+         ON CONFLICT DO NOTHING`,
+        [accountId, agent.id]
+      );
+      await q(`DELETE FROM room_members WHERE member_kind = 'agent' AND member_id = $1`, [agent.id]);
+      await q(`UPDATE messages SET author_id = $1 WHERE author_kind = 'agent' AND author_id = $2`, [
+        accountId,
+        agent.id,
+      ]);
+    }
   }
 
-  await q(
-    `UPDATE rooms SET type = CASE WHEN kind = 'public' THEN 'public' ELSE 'space' END WHERE type IS NULL`
-  );
+  // Agents are accounts now: they are created by the admin, never generated here.
 
+  // The shared room holds everybody.
   const pub = await one(`SELECT id FROM rooms WHERE type = 'public' LIMIT 1`);
   if (pub) {
     await q(
@@ -35,20 +74,21 @@ export async function migrate(): Promise<void> {
     );
   }
 
-  const spaces = await q(`SELECT id, owner_id FROM rooms WHERE type = 'space' AND owner_id IS NOT NULL`);
-  for (const room of spaces) {
+  // The admin account for Mohamed (username mohamed, role admin). Created once;
+  // an existing account with that username is promoted, never re-passworded.
+  const named = await one(`SELECT id FROM users WHERE lower(username) = 'mohamed'`);
+  if (named) {
+    await q(`UPDATE users SET role = 'admin', kind = 'user', status = 'active' WHERE id = $1`, [named.id]);
+  } else {
+    const adminId = newId();
     await q(
-      `INSERT INTO room_members (room_id, member_kind, member_id) VALUES ($1, 'user', $2)
-       ON CONFLICT DO NOTHING`,
-      [room.id, room.owner_id]
+      `INSERT INTO users (id, name, username, handle, kind, role, email, password_hash)
+       VALUES ($1, $2, 'mohamed', 'mohamed', 'user', 'admin', NULL, $3)`,
+      [adminId, "محمد فيصل", hashPassword("555555")]
     );
-    const agent = await one(`SELECT id FROM agents WHERE owner_id = $1`, [room.owner_id]);
-    if (agent) {
-      await q(
-        `INSERT INTO room_members (room_id, member_kind, member_id) VALUES ($1, 'agent', $2)
-         ON CONFLICT DO NOTHING`,
-        [room.id, agent.id]
-      );
-    }
+    await q(
+      `INSERT INTO room_members (room_id, user_id, member_kind) VALUES ($1, $2, 'user') ON CONFLICT DO NOTHING`,
+      [pub?.id, adminId]
+    );
   }
 }

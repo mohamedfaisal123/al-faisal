@@ -18,6 +18,11 @@ export const SCHEMA_STATEMENTS: string[] = [
     removed_at timestamptz
   )`,
   `ALTER TABLE users ADD COLUMN IF NOT EXISTS handle text`,
+  `ALTER TABLE users ALTER COLUMN email DROP NOT NULL`,
+  `ALTER TABLE users ADD COLUMN IF NOT EXISTS username text`,
+  `ALTER TABLE users ADD COLUMN IF NOT EXISTS password_hash text`,
+  `ALTER TABLE users ADD COLUMN IF NOT EXISTS kind text NOT NULL DEFAULT 'user'`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS users_username_unique ON users (lower(username)) WHERE username IS NOT NULL`,
   `CREATE UNIQUE INDEX IF NOT EXISTS users_handle_unique ON users (lower(handle)) WHERE handle IS NOT NULL`,
   `CREATE TABLE IF NOT EXISTS api_keys (
     id text PRIMARY KEY,

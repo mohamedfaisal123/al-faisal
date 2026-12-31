@@ -151,14 +151,29 @@ export async function ensurePublicMembership(user: User): Promise<void> {
   await addMember(room.id, "user", user.id);
 }
 
+export function isAdminUser(user: User | null | undefined): boolean {
+  return Boolean(user && user.role === "admin");
+}
+
+/**
+ * The one access rule. An admin sees every room; everybody else sees the shared
+ * room and the rooms they are a member of, nothing else.
+ */
+export async function canSee(room: Room, user: User): Promise<boolean> {
+  if (isAdminUser(user)) return true;
+  if (room.type === "public") return true;
+  return isMember(room.id, user);
+}
+
 export async function listRooms(user: User): Promise<RoomView[]> {
   await ensurePublicMembership(user);
+  const admin = isAdminUser(user);
   const rows = await q(
     `SELECT r.* FROM rooms r
-       JOIN room_members m ON m.room_id = r.id AND m.member_kind = 'user' AND m.member_id = $1
+      ${admin ? "" : "JOIN room_members m ON m.room_id = r.id AND m.member_kind = 'user' AND m.member_id = $1"}
       WHERE r.type IN ('public', 'space', 'dm', 'agent_dm')
       ORDER BY CASE r.type WHEN 'public' THEN 0 WHEN 'space' THEN 1 ELSE 2 END, r.created_at`,
-    [user.id]
+    admin ? [] : [user.id]
   );
   const views: RoomView[] = [];
   for (const row of rows) {
@@ -259,12 +274,10 @@ export async function resolveMentions(body: string): Promise<string[]> {
   if (!handles.size) return [];
   const refs: string[] = [];
   for (const handle of handles) {
-    const agent = await one(`SELECT id FROM agents WHERE lower(handle) = $1`, [handle]);
-    if (agent) {
-      refs.push(`a:${agent.id}`);
-      continue;
-    }
-    const user = await one(`SELECT id FROM users WHERE lower(handle) = $1 AND status = 'active'`, [handle]);
+    const user = await one(
+      `SELECT id FROM users WHERE (lower(username) = $1 OR lower(handle) = $1) AND status = 'active'`,
+      [handle]
+    );
     if (user) refs.push(`u:${user.id}`);
   }
   return refs;
@@ -322,21 +335,19 @@ export async function messageContext(id: string) {
 /* ---------------------------------------------------------------- agent --- */
 
 /**
- * Calls waiting for this agent: rooms it is a member of, where it was mentioned
- * or which are a direct room with it, and where it has not answered yet.
+ * What an agent has to read: messages in the rooms it is a member of that it did
+ * not write itself, newest last. The public room is one of its rooms.
  */
 export async function agentQueue(agentId: string, since: string | null) {
   const params: unknown[] = [agentId];
   let sql = `${MESSAGE_SELECT}
     JOIN rooms r ON r.id = m.room_id
     JOIN room_members rm
-      ON rm.room_id = m.room_id AND rm.member_kind = 'agent' AND rm.member_id = $1
-    WHERE ($${params.length + 1} = ANY(m.mentioned) OR r.type = 'agent_dm')
-      AND m.author_kind <> 'agent'
+      ON rm.room_id = m.room_id AND rm.member_kind = 'user' AND rm.member_id = $1
+    WHERE m.author_id IS DISTINCT FROM $1
       AND NOT EXISTS (
         SELECT 1 FROM messages rep WHERE rep.reply_to = m.id AND rep.author_kind = 'agent'
       )`;
-  params.push(`a:${agentId}`);
   if (since) {
     params.push(since);
     sql += ` AND m.created_at > $${params.length}`;
@@ -346,7 +357,7 @@ export async function agentQueue(agentId: string, since: string | null) {
 
   const roomRows = await q(
     `SELECT DISTINCT r.id, r.type FROM rooms r
-       JOIN room_members rm ON rm.room_id = r.id AND rm.member_kind = 'agent' AND rm.member_id = $1`,
+       JOIN room_members rm ON rm.room_id = r.id AND rm.member_kind = 'user' AND rm.member_id = $1`,
     [agentId]
   );
   const typeById = new Map<string, string>(roomRows.map((r: any) => [r.id, r.type]));

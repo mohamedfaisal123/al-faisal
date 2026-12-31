@@ -29,7 +29,7 @@ export async function GET(req: Request) {
   return Response.json({
     now: new Date().toISOString(),
     count: items.length,
-    agent: { id: agent.id, name: agent.name, handle: agent.handle },
+    agent: { id: agent.id, name: agent.name, username: agent.username, kind: agent.kind },
     owner: { id: user.id, name: user.name },
     messages: items.map(({ message, roomId, roomType }) => ({
       id: message.id,
