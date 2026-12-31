@@ -20,6 +20,7 @@ export default function Composer({ roomId, onSent, onError, directory }: Props) 
   const [text, setText] = useState("");
   const [pending, setPending] = useState<UploadedFile[]>([]);
   const [uploads, setUploads] = useState<PendingUpload[]>([]);
+  const [dragging, setDragging] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
   const [mention, setMention] = useState<{ start: number; query: string } | null>(null);
@@ -137,7 +138,17 @@ export default function Composer({ roomId, onSent, onError, directory }: Props) 
 
   async function handleFiles(list: FileList | null) {
     if (!list || !list.length) return;
-    const files = Array.from(list).slice(0, 10);
+    await handleFileArray(Array.from(list));
+    if (fileRef.current) fileRef.current.value = "";
+  }
+
+  /**
+   * One upload path for the picker, a paste and a drop: a pasted screenshot is
+   * just another file, and it hits the same size and type limits.
+   */
+  async function handleFileArray(incoming: File[]) {
+    if (!incoming.length) return;
+    const files = incoming.slice(0, 10);
     for (const file of files) {
       const id = `${file.name}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
       setUploads((current) => [...current, { id, name: file.name, percent: 0 }]);
@@ -155,7 +166,31 @@ export default function Composer({ roomId, onSent, onError, directory }: Props) 
         setUploads((current) => current.filter((item) => item.id !== id));
       }
     }
-    if (fileRef.current) fileRef.current.value = "";
+  }
+
+  function onPaste(event: React.ClipboardEvent<HTMLTextAreaElement>) {
+    const items = event.clipboardData?.items;
+    if (!items) return;
+    const files: File[] = [];
+    for (const item of Array.from(items)) {
+      if (item.kind !== "file") continue;
+      const file = item.getAsFile();
+      if (!file) continue;
+      const ext = (file.type.split("/")[1] || "png").replace("jpeg", "jpg");
+      files.push(new File([file], `paste-${Date.now()}.${ext}`, { type: file.type }));
+    }
+    if (files.length) {
+      event.preventDefault();
+      void handleFileArray(files);
+    }
+  }
+
+  function onDrop(event: React.DragEvent<HTMLDivElement>) {
+    const dropped = Array.from(event.dataTransfer?.files || []);
+    setDragging(false);
+    if (!dropped.length) return;
+    event.preventDefault();
+    void handleFileArray(dropped);
   }
 
   async function send(overrides?: { body?: string; attachments?: UploadedFile[] }) {
@@ -261,7 +296,18 @@ export default function Composer({ roomId, onSent, onError, directory }: Props) 
   const busy = sending || uploads.length > 0;
 
   return (
-    <div className="composer">
+    <div
+      className={`composer${dragging ? " composer-dragging" : ""}`}
+      onDragOver={(event) => {
+        if (event.dataTransfer?.types?.includes("Files")) {
+          event.preventDefault();
+          setDragging(true);
+        }
+      }}
+      onDragLeave={() => setDragging(false)}
+      onDrop={onDrop}
+    >
+      {dragging ? <div className="composer-drop">سيّب الملف هنا وهيترفع كمرفق</div> : null}
       <div className="composer-inner">
         {mention && filtered.length ? (
           <div className="mention-pop" role="listbox" aria-label="نداء الوكيل">
@@ -351,6 +397,7 @@ export default function Composer({ roomId, onSent, onError, directory }: Props) 
 
               <textarea
                 ref={textareaRef}
+                onPaste={onPaste}
                 className="composer-input"
                 placeholder="اكتب رسالة…"
                 rows={1}
