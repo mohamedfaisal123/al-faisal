@@ -28,8 +28,9 @@ function merge(base: MessageWithAttachments[], extra: MessageWithAttachments[]) 
 
 function roomName(room: RoomItem): string {
   if (room.type === "public") return room.title || "العامة";
-  if (room.type === "space") return "رومي";
-  return room.peer?.name || "خاصة";
+  if (room.type === "space") return room.title || "رومي";
+  // A private room is named after both sides, so two DMs are never the same name.
+  return room.title || room.peer?.name || "خاصة";
 }
 
 const ROOM_LOOK: Record<string, { icon: string; tint: string }> = {
