@@ -2875,3 +2875,12 @@ a {
   color: #c8a86a;
   border-color: #7a6a3b;
 }
+
+.build-note {
+  margin-bottom: 12px;
+  padding: 10px 14px;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius);
+  color: var(--muted);
+  font-size: 12.5px;
+}

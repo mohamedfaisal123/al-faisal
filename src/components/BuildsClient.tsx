@@ -114,6 +114,7 @@ export default function BuildsClient({ meName }: { meName: string }) {
       </header>
 
       <div className="page-body">
+        <div className="build-note">تسجيل يدوي — مفيش CI على ريبو اللعبة</div>
         <div className="lib-upload">
           <input className="lib-note" value={version} onChange={(e) => setVersion(e.target.value)} placeholder="رقم النسخة (v3)" />
           <select className="lib-note" value={platform} onChange={(e) => setPlatform(e.target.value)}>

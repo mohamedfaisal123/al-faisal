@@ -561,6 +561,13 @@ export default function SpaceClient({ user }: { user: User }) {
                 <rect x="17" y="4" width="4" height="13" rx="1.4" />
               </svg>
             </Link>
+            <Link href="/reviews" className="icon-btn" title="طلبات المراجعة" aria-label="طلبات المراجعة">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6">
+                <path d="M5 4h9l5 5v11H5z" />
+                <path d="M14 4v5h5" />
+                <path d="M8 13l2 2 4-4" />
+              </svg>
+            </Link>
             <Link href="/builds" className="icon-btn" title="سجل البناء" aria-label="سجل البناء">
               <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6">
                 <path d="M4 7l8-4 8 4v10l-8 4-8-4z" />

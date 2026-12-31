@@ -12,6 +12,18 @@ import { newId } from "./ids";
  *  - the admin account exists (mohamed / 555555) if the site has no admin yet
  */
 export async function migrate(): Promise<void> {
+  await q(`CREATE TABLE IF NOT EXISTS reviews (
+    id text PRIMARY KEY,
+    title text NOT NULL,
+    target text,
+    note text,
+    requested_by text,
+    reviewer text,
+    status text NOT NULL DEFAULT 'open',
+    created_at timestamptz DEFAULT now(),
+    resolved_at timestamptz
+  )`);
+
   await q(`CREATE TABLE IF NOT EXISTS builds (
     id text PRIMARY KEY,
     version text NOT NULL,
