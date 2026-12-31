@@ -3,6 +3,7 @@
 import { highlightParts } from "@/lib/mentions";
 import { formatSize, formatTime } from "@/lib/format";
 import type { Attachment, MessageWithAttachments } from "@/lib/types";
+import { refsIn } from "@/lib/repo";
 
 type Props = {
   message: MessageWithAttachments;
@@ -56,6 +57,7 @@ function AttachmentView({ attachment }: { attachment: Attachment }) {
 export default function MessageItem({ message, ownerName, replySource, pinned, onPin }: Props) {
   const own = message.author.kind === "user";
   const parts = highlightParts(message.body);
+  const refs = refsIn(message.body);
 
   return (
     <article className={`msg${own ? " own" : ""}`} id={`m-${message.id}`}>
@@ -106,6 +108,24 @@ export default function MessageItem({ message, ownerName, replySource, pinned, o
             )
           )}
         </p>
+      ) : null}
+
+      {refs.length ? (
+        <div className="ref-row">
+          {refs.map((ref) => (
+            <a
+              className="ref-chip"
+              key={ref.kind + ref.value}
+              href={ref.url}
+              target="_blank"
+              rel="noreferrer"
+              title={ref.kind === "commit" ? "كوميت على GitHub" : "ملف على GitHub"}
+            >
+              <span className="ref-kind">{ref.kind === "commit" ? "كوميت" : "ملف"}</span>
+              <span className="ltr">{ref.value}</span>
+            </a>
+          ))}
+        </div>
       ) : null}
 
       {message.attachments.length ? (

@@ -2580,3 +2580,33 @@ a {
   color: var(--muted);
   font-size: 10px;
 }
+
+/* ---------- commit and file references inside a message ---------- */
+
+.ref-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 9px;
+}
+
+.ref-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  font-size: 11px;
+  color: var(--text);
+  background: rgba(185, 149, 95, 0.08);
+}
+
+.ref-chip:hover {
+  background: rgba(185, 149, 95, 0.16);
+}
+
+.ref-kind {
+  color: var(--gold-2);
+  font-size: 10px;
+}
