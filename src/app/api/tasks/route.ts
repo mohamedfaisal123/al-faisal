@@ -20,6 +20,8 @@ export async function GET() {
       kind: row.kind || "team",
       branch: row.branch,
       note: row.note,
+      assignee: row.assignee || "",
+      dueDate: row.due_date ? new Date(row.due_date).toISOString().slice(0, 10) : null,
       updatedAt: new Date(row.updated_at).toISOString(),
     })),
   });
@@ -38,9 +40,23 @@ export async function POST(req: Request) {
     return Response.json({ error: "bad_json" }, { status: 400 });
   }
   const id = String(payload.id || "");
-  const status = String(payload.status || "");
-  if (!id || !STATUSES.has(status)) return Response.json({ error: "bad_input" }, { status: 400 });
+  if (!id) return Response.json({ error: "bad_input" }, { status: 400 });
 
-  await q(`UPDATE tasks SET status = $2, updated_at = now() WHERE id = $1`, [id, status]);
-  return Response.json({ ok: true, id, status });
+  const status = payload.status === undefined ? null : String(payload.status);
+  if (status !== null && !STATUSES.has(status)) return Response.json({ error: "bad_input" }, { status: 400 });
+
+  // The admin can also hand a task to somebody and give it a date.
+  const assignee = payload.assignee === undefined ? undefined : String(payload.assignee).replace(/^@/, "").slice(0, 40) || null;
+  const due = payload.due_date === undefined ? undefined : (String(payload.due_date).slice(0, 10) || null);
+
+  await q(
+    `UPDATE tasks SET
+       status = COALESCE($2, status),
+       assignee = CASE WHEN $3::boolean THEN $4 ELSE assignee END,
+       due_date = CASE WHEN $5::boolean THEN $6::date ELSE due_date END,
+       updated_at = now()
+     WHERE id = $1`,
+    [id, status, assignee !== undefined, assignee ?? null, due !== undefined, due ?? null]
+  );
+  return Response.json({ ok: true, id, status, assignee, dueDate: due });
 }

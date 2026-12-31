@@ -2884,3 +2884,24 @@ a {
   color: var(--muted);
   font-size: 12.5px;
 }
+
+/* مهام بمسؤول وموعد: الشيب بيوضح مين شايلها وإمتى. */
+.task-meta-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
+
+.task-chip {
+  font-size: 11px;
+  padding: 2px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  color: var(--muted);
+}
+
+.task-chip-late {
+  color: #e3a99c;
+  border-color: #7a3b32;
+}

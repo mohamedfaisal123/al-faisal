@@ -15,7 +15,19 @@ type Task = {
   note: string;
   kind: "team" | "plan";
   updatedAt: string;
+  assignee: string;
+  dueDate: string | null;
 };
+
+function dueLabel(iso: string | null): { text: string; late: boolean } | null {
+  if (!iso) return null;
+  const due = new Date(`${iso}T00:00:00`);
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const days = Math.round((due.getTime() - today.getTime()) / 86400000);
+  const text = due.toLocaleDateString("ar-EG-u-nu-latn", { day: "numeric", month: "long" });
+  return { text: days < 0 ? `متأخرة من ${text}` : days === 0 ? "النهاردة" : `باقي ${days} يوم · ${text}`, late: days < 0 };
+}
 
 const COLUMNS: { key: Task["status"]; title: string; hint: string }[] = [
   { key: "open", title: "مفتوحة", hint: "لسه ما ابدأتش" },
@@ -35,7 +47,7 @@ export default function BoardClient({ meName, isAdmin }: { meName: string; isAdm
   const [tasks, setTasks] = useState<Task[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState("");
-  const [view, setView] = useState<"team" | "plan" | "all" | "evidence">("team");
+  const [view, setView] = useState<"team" | "plan" | "all" | "evidence" | "due">("team");
 
   const load = useCallback(async () => {
     const res = await fetch("/api/tasks", { cache: "no-store" });
@@ -68,7 +80,12 @@ export default function BoardClient({ meName, isAdmin }: { meName: string; isAdm
   const shown = tasks.filter((task) => {
     if (view === "all") return true;
     if (view === "evidence") return task.status !== "open";
+    // "عليها موعد" = everything with a deadline, late ones first.
+    if (view === "due") return Boolean(task.dueDate);
     return task.kind === view;
+  }).sort((a, b) => {
+    if (view !== "due") return 0;
+    return String(a.dueDate).localeCompare(String(b.dueDate));
   });
   const counts = {
     open: shown.filter((t) => t.status === "open").length,
@@ -107,6 +124,7 @@ export default function BoardClient({ meName, isAdmin }: { meName: string; isAdm
             ["team", "توزيع الفريق"],
             ["plan", "خطة SRS (T001–T159)"],
             ["evidence", "اللي عليه دليل"],
+            ["due", "عليها موعد"],
             ["all", "الكل"],
           ] as const).map(([key, label]) => (
             <button
@@ -153,6 +171,20 @@ export default function BoardClient({ meName, isAdmin }: { meName: string; isAdm
                       </div>
                       <p className="task-title">{task.title}</p>
                       {task.branch ? <div className="task-branch ltr">{task.branch}</div> : null}
+                      {task.assignee || task.dueDate ? (
+                        <div className="task-meta-row">
+                          {task.assignee ? (
+                            <span className="task-chip" style={{ color: OWNER_TINT[task.assignee.toLowerCase()] || "var(--muted)" }}>
+                              مسؤول: @{task.assignee}
+                            </span>
+                          ) : null}
+                          {(() => {
+                            const due = dueLabel(task.dueDate);
+                            if (!due) return null;
+                            return <span className={`task-chip${due.late ? " task-chip-late" : ""}`}>{due.text}</span>;
+                          })()}
+                        </div>
+                      ) : null}
                       {isAdmin ? (
                         <div className="task-actions">
                           {COLUMNS.filter((c) => c.key !== task.status).map((c) => (
