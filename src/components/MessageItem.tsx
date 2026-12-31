@@ -5,6 +5,8 @@ import { formatSize, formatTime } from "@/lib/format";
 import type { Attachment, MessageWithAttachments } from "@/lib/types";
 import { refsIn } from "@/lib/repo";
 import { useState } from "react";
+import ModelViewer from "@/components/ModelViewer";
+import CodePreview from "@/components/CodePreview";
 
 type Props = {
   message: MessageWithAttachments;
@@ -61,6 +63,33 @@ function PdfCard({ attachment }: { attachment: Attachment }) {
   );
 }
 
+function ModelCard({ attachment }: { attachment: Attachment }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="att-pdf">
+      <div className="att-pdf-head">
+        <span className="att-file-icon">3D</span>
+        <span className="att-file-meta">
+          <span className="att-file-name">{attachment.name}</span>
+          <br />
+          <span className="att-file-size">
+            موديل ثلاثي الأبعاد{attachment.size ? ` · ${formatSize(attachment.size)}` : ""}
+          </span>
+        </span>
+        <span className="att-pdf-actions">
+          <button type="button" className="btn btn-quiet" onClick={() => setOpen((value) => !value)}>
+            {open ? "إغلاق العرض" : "اعرض 3D"}
+          </button>
+          <a className="btn btn-quiet" href={attachment.url} target="_blank" rel="noreferrer" download={attachment.name}>
+            تنزيل
+          </a>
+        </span>
+      </div>
+      {open ? <ModelViewer url={attachment.url} /> : null}
+    </div>
+  );
+}
+
 function AttachmentView({ attachment }: { attachment: Attachment }) {
   const url = attachment.url;
 
@@ -89,6 +118,12 @@ function AttachmentView({ attachment }: { attachment: Attachment }) {
   }
   if (attachment.kind === "pdf") {
     return <PdfCard attachment={attachment} />;
+  }
+  if (attachment.kind === "model") {
+    return <ModelCard attachment={attachment} />;
+  }
+  if (attachment.kind === "code") {
+    return <CodePreview url={url} name={attachment.name} />;
   }
   const kind = fileKind(attachment.name);
   return (

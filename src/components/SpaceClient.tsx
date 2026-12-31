@@ -560,6 +560,11 @@ export default function SpaceClient({ user }: { user: User }) {
                 <rect x="17" y="4" width="4" height="13" rx="1.4" />
               </svg>
             </Link>
+            <Link href="/library" className="icon-btn" title="ملفات اللعبة" aria-label="ملفات اللعبة">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6">
+                <path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2.5h8.5A1.5 1.5 0 0 1 21 10v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18z" />
+              </svg>
+            </Link>
             {user.role === "admin" ? (
               <Link href="/admin" className="icon-btn" title="إدارة الموقع" aria-label="إدارة الموقع">
                 <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">

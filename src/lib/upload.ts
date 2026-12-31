@@ -7,7 +7,7 @@ export type UploadedFile = {
   url: string;
   mime: string;
   size: number;
-  kind: "image" | "video" | "audio" | "pdf" | "file";
+  kind: "image" | "video" | "audio" | "pdf" | "model" | "code" | "file";
 };
 
 type SignResponse =

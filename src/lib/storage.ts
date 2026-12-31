@@ -221,3 +221,49 @@ export function mimeFromName(name: string): string {
   const ext = (name.split(".").pop() || "").toLowerCase();
   return MIME_BY_EXT[ext] || "application/octet-stream";
 }
+
+/** Reads a stored text file (code, json, md) for an inline preview. */
+export async function getObjectText(key: string, maxChars: number): Promise<string | null> {
+  if (storageMode() === "supabase") {
+    const res = await fetch(`${supabaseUrl()}/storage/v1/object/${bucket()}/${encodeURIComponent(key)}`, {
+      headers: { authorization: `Bearer ${supabaseKey()}` },
+    });
+    if (!res.ok) return null;
+    const buffer = Buffer.from(await res.arrayBuffer());
+    return buffer.subarray(0, maxChars).toString("utf8");
+  }
+  try {
+    const data = await fs.readFile(path.join(localDir(), path.basename(key)));
+    return data.subarray(0, maxChars).toString("utf8");
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * A signed upload URL for the private bucket. Anything over Vercel's 4.5 MB
+ * request-body limit has to go straight from the client to storage, so the
+ * server only mints the URL after it has checked the file against the limits.
+ */
+export async function createSignedUpload(key: string): Promise<{ uploadUrl: string }> {
+  if (storageMode() !== "supabase") throw new Error("signed uploads need supabase storage");
+  await ensureBucket();
+  const res = await fetch(
+    `${supabaseUrl()}/storage/v1/object/upload/sign/${bucket()}/${encodeURIComponent(key)}`,
+    {
+      method: "POST",
+      headers: { authorization: `Bearer ${supabaseKey()}`, "content-type": "application/json" },
+      body: JSON.stringify({ upsert: true }),
+    }
+  );
+  if (!res.ok) {
+    const detail = await res.text().catch(() => "");
+    throw new Error(`Supabase upload sign failed (${res.status}): ${detail.slice(0, 160)}`);
+  }
+  const json: any = await res.json();
+  const relative: string = json.url || json.signedURL || json.signedUrl || "";
+  const uploadUrl = relative.startsWith("http")
+    ? relative
+    : `${supabaseUrl()}/storage/v1${relative.startsWith("/") ? "" : "/"}${relative}`;
+  return { uploadUrl };
+}

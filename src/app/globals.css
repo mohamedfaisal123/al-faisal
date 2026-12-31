@@ -2643,3 +2643,186 @@ a {
   border-top: 1px solid var(--line);
   background: var(--panel-2);
 }
+
+/* Game files: a 3D model spins in place, a code file shows its own lines. */
+.att-model {
+  width: 100%;
+  min-height: 320px;
+  background: var(--panel-2);
+  border-top: 1px solid var(--line);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+
+.att-model canvas {
+  display: block;
+  max-width: 100%;
+}
+
+.att-model-failed {
+  gap: 10px;
+  padding: 18px;
+  font-size: 13px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.att-code {
+  width: 100%;
+  max-width: 560px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+  overflow: hidden;
+}
+
+.att-code-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+}
+
+.att-code-actions {
+  margin-inline-start: auto;
+  display: flex;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+
+.att-code-body {
+  margin: 0;
+  padding: 12px;
+  max-height: 320px;
+  overflow: auto;
+  border-top: 1px solid var(--line);
+  background: var(--panel-2);
+  font-family: var(--mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 12px;
+  line-height: 1.6;
+  white-space: pre;
+  color: var(--text);
+}
+
+/* ملفات اللعبة: كل اسم وليه نسخه، والنسخة المعتمدة متعلّمة. */
+.lib-upload {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+}
+
+.lib-picker {
+  display: none;
+}
+
+.lib-note {
+  flex: 1 1 220px;
+  min-width: 160px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+}
+
+.lib-error {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border: 1px solid #7a3b32;
+  border-radius: var(--radius);
+  background: rgba(122, 59, 50, 0.12);
+  color: #e3a99c;
+  font-size: 13px;
+}
+
+.lib-empty {
+  margin-top: 16px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.lib-groups {
+  display: grid;
+  gap: 14px;
+  margin-top: 16px;
+}
+
+.lib-group {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+  overflow: hidden;
+}
+
+.lib-group-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.lib-group-name {
+  font-size: 14px;
+  direction: ltr;
+  unicode-bidi: plaintext;
+}
+
+.lib-group-count {
+  margin-inline-start: auto;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.lib-versions {
+  display: grid;
+}
+
+.lib-version {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--line-soft, var(--line));
+  font-size: 12.5px;
+  flex-wrap: wrap;
+}
+
+.lib-version:first-child {
+  border-top: 0;
+}
+
+.lib-approved {
+  background: rgba(212, 175, 55, 0.07);
+}
+
+.lib-v {
+  font-weight: 600;
+  color: var(--gold);
+}
+
+.lib-meta {
+  color: var(--muted);
+}
+
+.lib-tag {
+  padding: 2px 8px;
+  border: 1px solid var(--gold);
+  border-radius: 999px;
+  color: var(--gold);
+  font-size: 11px;
+}
+
+.lib-actions {
+  margin-inline-start: auto;
+  display: flex;
+  gap: 8px;
+}

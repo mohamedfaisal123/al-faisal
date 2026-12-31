@@ -92,7 +92,7 @@ export type Attachment = {
   mime: string;
   size: number;
   url: string;
-  kind: "image" | "video" | "audio" | "pdf" | "file";
+  kind: "image" | "video" | "audio" | "pdf" | "model" | "code" | "file";
 };
 
 export type MessageWithAttachments = {

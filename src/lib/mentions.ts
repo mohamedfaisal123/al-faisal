@@ -25,11 +25,14 @@ export function mentionedHandles(body: string): string[] {
   return Array.from(found);
 }
 
-export function kindOf(mime: string, name: string): "image" | "video" | "audio" | "pdf" | "file" {
+export function kindOf(mime: string, name: string): "image" | "video" | "audio" | "pdf" | "model" | "code" | "file" {
   const m = (mime || "").toLowerCase();
-  if (m.startsWith("image/")) return "image";
-  if (m.startsWith("video/")) return "video";
-  if (m.startsWith("audio/")) return "audio";
-  if (m === "application/pdf" || /\.pdf$/i.test(name || "")) return "pdf";
+  const n = name || "";
+  if (m.startsWith("image/") || /\.(png|jpe?g|webp|gif|heic|avif|bmp)$/i.test(n)) return "image";
+  if (m.startsWith("video/") || /\.(mp4|mov|webm|mkv|avi)$/i.test(n)) return "video";
+  if (m.startsWith("audio/") || /\.(mp3|wav|ogg|m4a|flac)$/i.test(n)) return "audio";
+  if (m === "application/pdf" || /\.pdf$/i.test(n)) return "pdf";
+  if (/\.(glb|gltf)$/i.test(n)) return "model";
+  if (/\.(gd|tscn|tres|gdshader|json|md|txt|csv|ya?ml|cfg|ini|import)$/i.test(n)) return "code";
   return "file";
 }

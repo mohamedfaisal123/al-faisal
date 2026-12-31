@@ -12,6 +12,21 @@ import { newId } from "./ids";
  *  - the admin account exists (mohamed / 555555) if the site has no admin yet
  */
 export async function migrate(): Promise<void> {
+  await q(`CREATE TABLE IF NOT EXISTS library_files (
+    id text PRIMARY KEY,
+    name text NOT NULL,
+    version integer NOT NULL DEFAULT 1,
+    key text NOT NULL,
+    mime text,
+    size integer DEFAULT 0,
+    kind text,
+    note text,
+    uploader_id text,
+    uploader_name text,
+    approved boolean DEFAULT false,
+    message_id text,
+    created_at timestamptz DEFAULT now()
+  )`);
   await q(`UPDATE users SET role = 'admin' WHERE role = 'owner'`);
   await q(`UPDATE users SET kind = 'user' WHERE kind IS NULL OR kind = ''`);
 
