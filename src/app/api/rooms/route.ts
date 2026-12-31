@@ -1,7 +1,8 @@
 import { currentUser } from "@/lib/auth";
 
 import { one, q } from "@/lib/db";
-import { findOrCreateDm, listRooms } from "@/lib/space";
+import { findOrCreateDm, listRooms, mapRoom } from "@/lib/space";
+import { newId } from "@/lib/ids";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -85,6 +86,33 @@ export async function POST(req: Request) {
     if (!other) return Response.json({ error: "notfound" }, { status: 404 });
     const room = await findOrCreateDm(user, agentId);
     return Response.json({ room });
+  }
+
+  if (type === "public") {
+    // The admin opens a topic room for the whole team.
+    if (user.role !== "admin") return Response.json({ error: "forbidden" }, { status: 403 });
+    const title = String(payload.title || "").trim().slice(0, 60);
+    if (!title) return Response.json({ error: "title مطلوب" }, { status: 400 });
+    const slug =
+      String(payload.slug || "")
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9-]+/g, "-")
+        .replace(/^-+|-+$/g, "") || null;
+    const description = String(payload.description || "").trim().slice(0, 200);
+    const position = Number(payload.position ?? 9);
+    const room = await one(
+      `INSERT INTO rooms (id, kind, owner_id, title, type, slug, description, position)
+       VALUES ($1, 'topic', NULL, $2, 'public', $3, $4, $5) RETURNING *`,
+      [newId(), title, slug, description, position]
+    );
+    if (!room) return Response.json({ error: "تعذّر إنشاء الروم" }, { status: 500 });
+    await q(
+      `INSERT INTO room_members (room_id, member_kind, member_id)
+       SELECT $1, 'user', u.id FROM users u WHERE u.status = 'active' ON CONFLICT DO NOTHING`,
+      [room.id]
+    );
+    return Response.json({ room: mapRoom(room) });
   }
 
   return Response.json({ error: "type غير معروف" }, { status: 400 });
