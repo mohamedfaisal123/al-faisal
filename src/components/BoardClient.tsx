@@ -13,6 +13,7 @@ type Task = {
   status: "open" | "doing" | "done";
   branch: string;
   note: string;
+  kind: "team" | "plan";
   updatedAt: string;
 };
 
@@ -34,6 +35,7 @@ export default function BoardClient({ meName, isAdmin }: { meName: string; isAdm
   const [tasks, setTasks] = useState<Task[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState("");
+  const [view, setView] = useState<"all" | "team" | "plan">("team");
 
   const load = useCallback(async () => {
     const res = await fetch("/api/tasks", { cache: "no-store" });
@@ -61,12 +63,13 @@ export default function BoardClient({ meName, isAdmin }: { meName: string; isAdm
     setBusy("");
   }
 
+  const shown = tasks.filter((task) => view === "all" || task.kind === view);
   const counts = {
-    open: tasks.filter((t) => t.status === "open").length,
-    doing: tasks.filter((t) => t.status === "doing").length,
-    done: tasks.filter((t) => t.status === "done").length,
+    open: shown.filter((t) => t.status === "open").length,
+    doing: shown.filter((t) => t.status === "doing").length,
+    done: shown.filter((t) => t.status === "done").length,
   };
-  const total = tasks.length || 1;
+  const total = shown.length || 1;
   const pct = Math.round((counts.done / total) * 100);
 
   return (
@@ -84,7 +87,7 @@ export default function BoardClient({ meName, isAdmin }: { meName: string; isAdm
           <div className="topbar-text">
             <div className="room-title">بورد المهام</div>
             <div className="room-sub">
-              {tasks.length} مهمة · خلص {counts.done} · شغال {counts.doing} · مفتوح {counts.open}
+              {shown.length} مهمة · خلص {counts.done} · شغال {counts.doing} · مفتوح {counts.open}
             </div>
           </div>
           <ThemeToggle compact />
@@ -93,6 +96,23 @@ export default function BoardClient({ meName, isAdmin }: { meName: string; isAdm
       </header>
 
       <div className="board-wrap">
+        <div className="board-views">
+          {([
+            ["team", "توزيع الفريق"],
+            ["plan", "خطة SRS (T001–T159)"],
+            ["all", "الكل"],
+          ] as const).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              className={`seg-btn${view === key ? " active" : ""}`}
+              onClick={() => setView(key)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
         <div className="board-progress">
           <div className="board-bar">
             <span style={{ width: `${pct}%` }} />
@@ -111,7 +131,7 @@ export default function BoardClient({ meName, isAdmin }: { meName: string; isAdm
                   <span className="board-col-count tnum">{counts[column.key]}</span>
                 </header>
                 <p className="board-col-hint">{column.hint}</p>
-                {tasks
+                {shown
                   .filter((task) => task.status === column.key)
                   .map((task) => (
                     <article className="task-card" key={task.id}>

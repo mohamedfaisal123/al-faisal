@@ -17,6 +17,7 @@ export async function GET() {
       title: row.title,
       owner: row.owner,
       status: row.status,
+      kind: row.kind || "team",
       branch: row.branch,
       note: row.note,
       updatedAt: new Date(row.updated_at).toISOString(),

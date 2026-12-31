@@ -2419,3 +2419,79 @@ a {
   font-size: 11px;
   padding: 5px 9px;
 }
+
+/* ---------- decision log ---------- */
+
+.decision-card {
+  border-inline-start: 2px solid var(--line-strong);
+}
+
+.decision-head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.decision-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--gold-2);
+  flex-shrink: 0;
+}
+
+.decision-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.6;
+}
+
+.decision-reason {
+  margin: 8px 0 0;
+  font-size: 12.5px;
+  line-height: 1.8;
+  color: var(--text);
+  opacity: 0.9;
+}
+
+.decision-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.decision-link {
+  margin-inline-start: auto;
+  color: var(--gold-2);
+}
+
+.decision-quote {
+  margin: 10px 0 0;
+  padding: 9px 12px;
+  border-inline-start: 2px solid var(--line);
+  background: var(--panel-2);
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--muted);
+}
+
+.board-views {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  margin-bottom: 14px;
+  background: var(--panel);
+}
+
+.board-views .seg-btn {
+  border-radius: 7px;
+  padding: 6px 12px;
+  font-size: 12px;
+}
