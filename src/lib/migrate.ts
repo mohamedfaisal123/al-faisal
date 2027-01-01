@@ -85,11 +85,17 @@ export async function migrate(): Promise<void> {
     const clash = await one(`SELECT id FROM users WHERE lower(username) = $1`, [username]);
     const accountId = newId();
     if (!clash) {
-      await q(
+      // Two cold instances can run this backfill at the same time, and the
+      // handle column is unique, so a plain insert threw and took the whole
+      // request down with a 500. Do nothing on conflict and carry on.
+      const inserted = await q(
         `INSERT INTO users (id, name, username, handle, kind, role, email)
-         VALUES ($1, $2, $3, $4, 'agent', 'member', NULL)`,
+         VALUES ($1, $2, $3, $4, 'agent', 'member', NULL)
+         ON CONFLICT DO NOTHING
+         RETURNING id`,
         [accountId, agent.name || username, username, username]
       );
+      if (!inserted.length) continue;
       await q(
         `INSERT INTO room_members (room_id, member_kind, member_id)
          SELECT room_id, 'user', $1 FROM room_members WHERE member_kind = 'agent' AND member_id = $2
